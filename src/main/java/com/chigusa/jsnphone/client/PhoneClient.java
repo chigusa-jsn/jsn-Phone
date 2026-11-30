@@ -155,12 +155,15 @@ public final class PhoneClient {
         com.chigusa.jsnphone.client.music.MusicPlayer.stop();
     }
 
-    /** 画面の右上に通知を出す */
-    @SubscribeEvent
+    /** 画面の右上に通知を出す（ほかのMODのミニマップなどより手前に。いちばん最後に、手前の高さで描く） */
+    @SubscribeEvent(priority = net.neoforged.bus.api.EventPriority.LOWEST)
     public static void hud(RenderGuiEvent.Post event) {
         if (BANNERS.isEmpty()) return;
         Minecraft mc = Minecraft.getInstance();
         GuiGraphics g = event.getGuiGraphics();
+        g.flush();
+        g.pose().pushPose();
+        g.pose().translate(0, 0, 1000);
         int w = 150, x = g.guiWidth() - w - 6, y = 6;
         long now = System.currentTimeMillis();
         for (Banner b : BANNERS) {
@@ -175,6 +178,8 @@ public final class PhoneClient {
             g.drawString(mc.font, t, bx + 8, y + 15, 0xD0D0D0);
             y += 30;
         }
+        g.flush();
+        g.pose().popPose();
     }
 
     private PhoneClient() {}
