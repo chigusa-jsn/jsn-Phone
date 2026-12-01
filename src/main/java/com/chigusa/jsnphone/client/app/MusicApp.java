@@ -83,14 +83,15 @@ public class MusicApp extends App {
             if (ly + 20 > listTop) s.hot(x, Math.max(ly, listTop), w, 20, () -> MusicPlayer.play(idx));
             ly += 21;
         }
+        if (MusicPlayer.hasField()) g.drawCenteredString(font, "§8♪ フィールドで聴いた曲がふえていくよ", x + w / 2, ly + 4, 0xFFFFFF);
         g.disableScissor();
-        contentH = (listTop - y) + tracks.size() * 21 + 10;
+        contentH = (listTop - y) + tracks.size() * 21 + 24;
         header(g, x, y, w, title(), mx, my);
     }
 
     @Override
     public boolean scroll(double amount) {
-        int max = Math.max(0, MusicPlayer.tracks().size() * 21 - 100);
+        int max = Math.max(0, MusicPlayer.tracks().size() * 21 + 14 - 100);
         scroll = Math.max(0, Math.min(max, scroll - (int) (amount * 16)));
         return true;
     }

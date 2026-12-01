@@ -32,7 +32,12 @@ import java.util.Random;
  */
 @EventBusSubscriber(modid = JsnPhone.MODID, value = Dist.CLIENT)
 public final class MusicPlayer {
-    public record Track(String id, String title, String genre, float seconds) {}
+    /** sound：鳴らす音のID（jsn_phone:music.xxx や、jsn-Music の jsn_music:field.forest） */
+    public record Track(String id, String title, String genre, float seconds, String sound) {
+        public boolean field() {
+            return !sound.startsWith(JsnPhone.MODID + ":");
+        }
+    }
 
     public static final int MODE_ALL = 0, MODE_ONE = 1, MODE_SHUFFLE = 2;
     private static List<Track> tracks;
@@ -46,7 +51,7 @@ public final class MusicPlayer {
 
     static final class Sound extends AbstractTickableSoundInstance {
         Sound(Track t) {
-            super(SoundEvent.createVariableRangeEvent(JsnPhone.id("music." + t.id())), SoundSource.MUSIC, RandomSource.create());
+            super(SoundEvent.createVariableRangeEvent(net.minecraft.resources.ResourceLocation.parse(t.sound())), SoundSource.MUSIC, RandomSource.create());
             this.looping = false;
             this.relative = true;
             this.attenuation = SoundInstance.Attenuation.NONE;
@@ -64,7 +69,45 @@ public final class MusicPlayer {
         }
     }
 
+    private static java.lang.reflect.Method fieldLibrary;
+    private static boolean triedField;
+
+    /** スマホの曲 ＋ jsn-Music で聴いたフィールドの曲 */
     public static List<Track> tracks() {
+        List<Track> all = new ArrayList<>(base());
+        if (!triedField) {
+            triedField = true;
+            try {
+                fieldLibrary = Class.forName("com.chigusa.jsnmusic.client.Library").getMethod("library");
+            } catch (Throwable ignored) {
+            }
+        }
+        if (fieldLibrary != null) {
+            try {
+                @SuppressWarnings("unchecked")
+                List<String[]> lib = (List<String[]>) fieldLibrary.invoke(null);
+                for (String[] t : lib) {
+                    float sec;
+                    try {
+                        sec = Float.parseFloat(t[3]);
+                    } catch (Exception e) {
+                        sec = 90;
+                    }
+                    all.add(new Track(t[0], t[1], t[2].isEmpty() ? "フィールド" : "フィールド・" + t[2], sec, t[0]));
+                }
+            } catch (Throwable ignored) {
+            }
+        }
+        return all;
+    }
+
+    /** jsn-Music が入っていて、フィールドの曲を集められるか */
+    public static boolean hasField() {
+        tracks();
+        return fieldLibrary != null;
+    }
+
+    private static List<Track> base() {
         if (tracks == null) {
             tracks = new ArrayList<>();
             try {
@@ -74,7 +117,8 @@ public final class MusicPlayer {
                         JsonArray a = JsonParser.parseReader(in).getAsJsonArray();
                         for (JsonElement e : a) {
                             JsonObject o = e.getAsJsonObject();
-                            tracks.add(new Track(o.get("id").getAsString(), o.get("title").getAsString(), o.get("genre").getAsString(), o.get("seconds").getAsFloat()));
+                            String id = o.get("id").getAsString();
+                            tracks.add(new Track(id, o.get("title").getAsString(), o.get("genre").getAsString(), o.get("seconds").getAsFloat(), JsnPhone.MODID + ":music." + id));
                         }
                     }
                 }
@@ -163,9 +207,9 @@ public final class MusicPlayer {
     }
 
     /** 自分の曲が流れている間は、マイクラのBGMを流さない */
-    @SubscribeEvent
+    @SubscribeEvent(priority = net.neoforged.bus.api.EventPriority.HIGHEST)
     public static void music(SelectMusicEvent event) {
-        if (playing != null) event.setMusic(null);
+        if (playing != null) event.overrideMusic(null);   // jsn-Music のフィールド曲よりも先に止める
     }
 
     /** 曲が変わったとき、左下に小さく曲名を出す */
