@@ -85,8 +85,18 @@ def settings(d, S):
     for i in range(8):
         a = math.radians(i * 45); d.line(S(16, 16, 16 + 11 * math.cos(a), 16 + 11 * math.sin(a)), fill=W, width=5 * K)
     d.ellipse(S(8, 8, 24, 24), fill=W); d.ellipse(S(12, 12, 20, 20), fill=hx("#707880"))
+def chest(d, S):
+    d.rounded_rectangle(S(6, 9, 26, 26), radius=2 * K, fill=hx("#c08040")); d.rectangle(S(6, 14, 26, 16), fill=hx("#6a3a10"))
+    d.rounded_rectangle(S(6, 9, 26, 15), radius=2 * K, fill=hx("#d89850")); d.rectangle(S(14, 13, 18, 19), fill=hx("#e8e8f0"))
+    d.rectangle(S(15, 16, 17, 18), fill=hx("#404048"))
+def chips(d, S):
+    d.ellipse(S(5, 9, 23, 27), fill=hx("#202020")); d.ellipse(S(5, 7, 23, 25), fill=hx("#e04040"))
+    for a in range(0, 360, 60):
+        r = math.radians(a); d.ellipse(S(14 + 8 * math.cos(r) - 1.5, 16 + 8 * math.sin(r) - 1.5, 14 + 8 * math.cos(r) + 1.5, 16 + 8 * math.sin(r) + 1.5), fill=W)
+    d.ellipse(S(9, 11, 19, 21), fill=W); d.ellipse(S(11, 13, 17, 19), fill=hx("#e04040"))
+    d.ellipse(S(16, 5, 28, 17), fill=hx("#f0c040")); d.ellipse(S(19, 8, 25, 14), fill=hx("#b08010"))
 
-for name, bg, fn in (("messages", ("#5ad070", "#2a9a40"), messages), ("sns", ("#5ab0f8", "#2070d0"), sns), ("news", ("#f07050", "#c03030"), news),
+for name, bg, fn in (("chest", ("#806040", "#4a3018"), chest), ("chips", ("#30a060", "#106030"), chips), ("messages", ("#5ad070", "#2a9a40"), messages), ("sns", ("#5ab0f8", "#2070d0"), sns), ("news", ("#f07050", "#c03030"), news),
                      ("friends", ("#60a0f0", "#3050c0"), friends), ("call", ("#60e070", "#20a040"), call), ("camera", ("#9098a8", "#505868"), camera),
                      ("photos", ("#ffffff", "#e8e8f0"), photos), ("music", ("#f070b0", "#c03070"), music), ("bank", ("#f0c040", "#b08010"), bank),
                      ("jsncraft", ("#7050d0", "#402090"), jsncraft), ("clock", ("#303040", "#101018"), clock), ("weather", ("#70c0f8", "#3080d0"), weather),

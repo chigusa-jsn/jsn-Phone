@@ -20,5 +20,18 @@ public final class PhoneApi {
         PhoneData.get(server).addNews(text, kind, "");
     }
 
+    /**
+     * スマホチェストに品物を届ける（オフラインの人にも届く）。入りきらなかった分を返す（全部入れば空）。
+     * jsn-Craft の掲示板などからリフレクションで呼ぶ。
+     */
+    public static net.minecraft.world.item.ItemStack deposit(MinecraftServer server, java.util.UUID player, net.minecraft.world.item.ItemStack stack) {
+        return com.chigusa.jsnphone.chest.PhoneChest.get(server).deposit(player, stack);
+    }
+
+    /** スマホに通知を出す（オンラインのときだけ） */
+    public static void notify(ServerPlayer player, String kind, String title, String text) {
+        com.chigusa.jsnphone.net.PhoneServer.notify(player, kind, title, text);
+    }
+
     private PhoneApi() {}
 }

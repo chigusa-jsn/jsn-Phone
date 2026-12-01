@@ -29,6 +29,8 @@ public final class PhoneApps {
             case "call" -> CallService.handle(p, action, in);
             case "bank" -> bank(p, d, action, in);
             case "jsncraft" -> jsnCraft(p);
+            case "chest" -> com.chigusa.jsnphone.chest.PhoneChest.open(p);
+            case "chips" -> chips(p, action, in);
             default -> {}
         }
     }
@@ -115,6 +117,22 @@ public final class PhoneApps {
             o.addProperty("error", "jsn-Craft MODが入っていないよ");
         }
         PhoneServer.send(p, "jsncraft", o);
+    }
+
+    // ================= カジノチップ（jsn-Craft） =================
+    private static Method craftChips;
+
+    static void chips(ServerPlayer p, String action, JsonObject in) {
+        JsonObject o;
+        try {
+            if (craftChips == null) craftChips = Class.forName("com.chigusa.jsncraft.compat.PhoneBridge").getMethod("chips", ServerPlayer.class, String.class, long.class);
+            long amount = in.has("amount") ? in.get("amount").getAsLong() : 0;
+            o = JsonParser.parseString((String) craftChips.invoke(null, p, action, amount)).getAsJsonObject();
+        } catch (Throwable t) {
+            o = new JsonObject();
+            o.addProperty("error", "jsn-Craft MODが入っていないよ");
+        }
+        PhoneServer.send(p, "chips", o);
     }
 
     private PhoneApps() {}
