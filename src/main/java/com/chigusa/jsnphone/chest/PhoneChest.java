@@ -105,7 +105,10 @@ public final class PhoneChest extends SavedData {
     public static void open(ServerPlayer p) {
         PhoneChest data = get(p.server);
         NonNullList<ItemStack> list = data.box(p.getUUID());
-        SimpleContainer box = new SimpleContainer(SIZE) {
+        // 先に中身を入れてから箱を作る（入れている途中で保存が走ると、まだ入れていないマスが空で上書きされてしまうため）
+        ItemStack[] init = new ItemStack[SIZE];
+        for (int i = 0; i < SIZE; i++) init[i] = list.get(i);
+        SimpleContainer box = new SimpleContainer(init) {
             @Override
             public void setChanged() {
                 super.setChanged();
@@ -125,7 +128,6 @@ public final class PhoneChest extends SavedData {
                 player.level().playSound(null, player.blockPosition(), SoundEvents.ENDER_CHEST_CLOSE, SoundSource.PLAYERS, 0.4F, 1.4F);
             }
         };
-        for (int i = 0; i < SIZE; i++) box.setItem(i, list.get(i));
         p.openMenu(new SimpleMenuProvider((id, inv, pl) -> ChestMenu.threeRows(id, inv, box), Component.literal("📦 スマホチェスト")));
         p.level().playSound(null, p.blockPosition(), SoundEvents.ENDER_CHEST_OPEN, SoundSource.PLAYERS, 0.4F, 1.4F);
     }
