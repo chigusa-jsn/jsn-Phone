@@ -96,7 +96,13 @@ def chips(d, S):
     d.ellipse(S(9, 11, 19, 21), fill=W); d.ellipse(S(11, 13, 17, 19), fill=hx("#e04040"))
     d.ellipse(S(16, 5, 28, 17), fill=hx("#f0c040")); d.ellipse(S(19, 8, 25, 14), fill=hx("#b08010"))
 
-for name, bg, fn in (("chest", ("#806040", "#4a3018"), chest), ("chips", ("#30a060", "#106030"), chips), ("messages", ("#5ad070", "#2a9a40"), messages), ("sns", ("#5ab0f8", "#2070d0"), sns), ("news", ("#f07050", "#c03030"), news),
+def cards(d, S):
+    for i, (dx, col) in enumerate(((-5, "#50a0f0"), (0, "#c060f0"), (5, "#f0b030"))):
+        d.rounded_rectangle(S(9 + dx, 7 + abs(dx) * 0.3, 19 + dx, 23 + abs(dx) * 0.3), radius=1.5 * K, fill=hx(col))
+        d.rectangle(S(10.5 + dx, 9 + abs(dx) * 0.3, 17.5 + dx, 16 + abs(dx) * 0.3), fill=hx("#20202a"))
+    d.ellipse(S(12, 10.5, 16, 14.5), fill=hx("#f0e060"))
+
+for name, bg, fn in (("cards", ("#5a4a90", "#2a1a50"), cards), ("chest", ("#806040", "#4a3018"), chest), ("chips", ("#30a060", "#106030"), chips), ("messages", ("#5ad070", "#2a9a40"), messages), ("sns", ("#5ab0f8", "#2070d0"), sns), ("news", ("#f07050", "#c03030"), news),
                      ("friends", ("#60a0f0", "#3050c0"), friends), ("call", ("#60e070", "#20a040"), call), ("camera", ("#9098a8", "#505868"), camera),
                      ("photos", ("#ffffff", "#e8e8f0"), photos), ("music", ("#f070b0", "#c03070"), music), ("bank", ("#f0c040", "#b08010"), bank),
                      ("jsncraft", ("#7050d0", "#402090"), jsncraft), ("clock", ("#303040", "#101018"), clock), ("weather", ("#70c0f8", "#3080d0"), weather),
