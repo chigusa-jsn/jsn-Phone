@@ -160,6 +160,11 @@ public class MessagesApp extends App {
             if (!photo.isEmpty()) {
                 int ph = photoH(photo, maxW);
                 com.chigusa.jsnphone.client.PhotoCache.draw(g, photo, bx + 2, yy + 2, bw - 4, ph, false);
+                // 右上の「保存」：自分のパソコンに保存
+                int sx = bx + bw - 30, sy = yy + 4;
+                g.fill(sx, sy, sx + 26, sy + 11, 0xC0000000);
+                g.drawString(font, "§b保存", sx + 2, sy + 2, 0xFFFFFF, false);
+                s.hot(sx, sy, 26, 11, () -> com.chigusa.jsnphone.client.PhotoCache.export(photo));
                 ly += ph + 2;
             }
             for (FormattedCharSequence l : lines) {

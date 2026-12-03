@@ -110,6 +110,8 @@ public class PhotosApp extends App {
             scroll = 0;
         });
         yy += 22;
+        s.button(g, x + 6, yy, bw, 18, "パソコンに保存", 0xFF7A5AC8, mx, my, () -> PhotoCache.export(id));
+        yy += 22;
         if (confirmDelete) {
             s.button(g, x + 6, yy, bw / 2 - 1, 18, "§l消す", 0xFFC03030, mx, my, () -> {
                 request("photos", "delete", obj("id", id));

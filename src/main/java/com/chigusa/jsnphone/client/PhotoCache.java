@@ -119,6 +119,42 @@ public final class PhotoCache {
         return t == null ? 9F / 16F : t.h() / (float) t.w();
     }
 
+    /**
+     * 写真を自分のパソコンに保存する（.minecraft/screenshots/jsn_phone/）。
+     * 見えている写真（テクスチャ）をそのまま PNG で書き出す。保存できたらチャットに場所を出す（クリックでフォルダが開く）
+     */
+    public static boolean export(String id) {
+        Minecraft mc = Minecraft.getInstance();
+        Tex t = TEX.get(id);
+        if (t == null || !(mc.getTextureManager().getTexture(t.rl(), null) instanceof DynamicTexture dt) || dt.getPixels() == null) {
+            toast("§c写真がまだ読み込めていないよ。少し待ってからもう一度");
+            return false;
+        }
+        try {
+            java.nio.file.Path dir = mc.gameDirectory.toPath().resolve("screenshots").resolve("jsn_phone");
+            java.nio.file.Files.createDirectories(dir);
+            String name = new java.text.SimpleDateFormat("yyyy-MM-dd_HH.mm.ss").format(new java.util.Date()) + "_" + id.substring(0, Math.min(8, id.length())) + ".png";
+            java.nio.file.Path file = dir.resolve(name);
+            dt.getPixels().writeToFile(file);
+            if (mc.player != null) {
+                net.minecraft.network.chat.Component link = net.minecraft.network.chat.Component.literal(name)
+                        .withStyle(st -> st.withUnderlined(true).withColor(net.minecraft.ChatFormatting.AQUA)
+                                .withClickEvent(new net.minecraft.network.chat.ClickEvent(net.minecraft.network.chat.ClickEvent.Action.OPEN_FILE, dir.toAbsolutePath().toString())));
+                mc.player.displayClientMessage(net.minecraft.network.chat.Component.literal("§a［スマホ］写真をパソコンに保存した：§r").append(link)
+                        .append(net.minecraft.network.chat.Component.literal(" §7（screenshots/jsn_phone）")), false);
+            }
+            return true;
+        } catch (Exception e) {
+            toast("§c保存できなかった：" + e.getMessage());
+            return false;
+        }
+    }
+
+    private static void toast(String msg) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.player != null) mc.player.displayClientMessage(net.minecraft.network.chat.Component.literal(msg), false);
+    }
+
     public static void clear() {
         Minecraft mc = Minecraft.getInstance();
         for (Tex t : TEX.values()) mc.getTextureManager().release(t.rl());

@@ -99,6 +99,11 @@ public class SnsApp extends App {
                     box.setFocused(true);
                     s.setFocused(box);
                 });
+                if (!photo.isEmpty()) {
+                    // 写真つきのつぶやきは、自分のパソコンに保存できる
+                    g.drawString(font, "§b保存", x + 92, ly + 1, 0xFFFFFF);
+                    s.hot(x + 90, ly, 26, 10, () -> com.chigusa.jsnphone.client.PhotoCache.export(photo));
+                }
                 if (bool(p, "mine")) {
                     g.drawString(font, "§8消す", x + w - 28, ly + 1, 0xFFFFFF);
                     s.hot(x + w - 30, ly, 26, 10, () -> request("sns", "delete", obj("id", id)));
