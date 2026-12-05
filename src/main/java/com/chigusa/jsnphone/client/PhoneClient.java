@@ -44,6 +44,7 @@ public final class PhoneClient {
         @SubscribeEvent
         public static void setup(FMLClientSetupEvent event) {
             JsnPhone.openClient = PhoneClient::open;
+            JsnPhone.discClient = com.chigusa.jsnphone.client.music.DiscLibrary::add;
         }
 
         @SubscribeEvent

@@ -75,6 +75,7 @@ public final class MusicPlayer {
     /** スマホの曲 ＋ jsn-Music で聴いたフィールドの曲 */
     public static List<Track> tracks() {
         List<Track> all = new ArrayList<>(base());
+        all.addAll(DiscLibrary.tracks());   // レコードから取りこんだ曲
         if (!triedField) {
             triedField = true;
             try {

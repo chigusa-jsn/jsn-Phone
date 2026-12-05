@@ -52,6 +52,8 @@ public class JsnPhone {
 
     /** 画面を開く（クライアントだけがセットする） */
     public static Runnable openClient;
+    /** レコードの曲をスマホに取りこむ（クライアント側で設定される） */
+    public static java.util.function.Consumer<net.minecraft.resources.ResourceLocation> discClient;
 
     public JsnPhone(IEventBus modBus) {
         COMPONENTS.register(modBus);
