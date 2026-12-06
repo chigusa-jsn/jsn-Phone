@@ -31,6 +31,7 @@ public final class PhoneApps {
             case "jsncraft" -> jsnCraft(p);
             case "chest" -> com.chigusa.jsnphone.chest.PhoneChest.open(p);
             case "chips" -> chips(p, action, in);
+            case "bingo" -> bingo(p, action, in);
             default -> {}
         }
     }
@@ -133,6 +134,36 @@ public final class PhoneApps {
             o.addProperty("error", "jsn-Craft MODが入っていないよ");
         }
         PhoneServer.send(p, "chips", o);
+    }
+
+    // ================= ビンゴ（jsn-Craft） =================
+    private static Method craftBingo, craftBingoEvent;
+    private static boolean bingoEventTried;
+
+    static void bingo(ServerPlayer p, String action, JsonObject in) {
+        JsonObject o;
+        try {
+            if (craftBingo == null) craftBingo = Class.forName("com.chigusa.jsncraft.compat.PhoneBridge").getMethod("bingo", ServerPlayer.class, String.class, long.class);
+            long cell = in.has("cell") ? in.get("cell").getAsLong() : -1;
+            o = JsonParser.parseString((String) craftBingo.invoke(null, p, action, cell)).getAsJsonObject();
+        } catch (Throwable t) {
+            o = new JsonObject();
+            o.addProperty("error", "jsn-Craft MODが入っていないよ");
+        }
+        PhoneServer.send(p, "bingo", o);
+    }
+
+    /** ビンゴのお題（つぶやく・メッセージ・写真）を進める。jsn-Craft がなければ何もしない */
+    public static void bingoEvent(ServerPlayer p, String key) {
+        try {
+            if (!bingoEventTried) {
+                bingoEventTried = true;
+                if (ModList.get().isLoaded("jsn_craft"))
+                    craftBingoEvent = Class.forName("com.chigusa.jsncraft.compat.PhoneBridge").getMethod("bingoEvent", ServerPlayer.class, String.class);
+            }
+            if (craftBingoEvent != null) craftBingoEvent.invoke(null, p, key);
+        } catch (Throwable ignored) {
+        }
     }
 
     private PhoneApps() {}

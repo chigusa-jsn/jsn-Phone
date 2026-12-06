@@ -113,6 +113,7 @@ public final class PhoneServer {
             while (t.messages.size() > PhoneData.MAX_MESSAGES) t.messages.remove(0);
             t.read.put(me, m.time);
             d.setDirty();
+            PhoneApps.bingoEvent(p, "message");
             ServerPlayer other = online(p.server, to);
             if (other != null) {
                 notify(other, "message", p.getName().getString(), text.isEmpty() ? "［写真］" : text);
@@ -227,6 +228,7 @@ public final class PhoneServer {
                 post.time = System.currentTimeMillis();
                 post.replyTo = in.has("reply") ? in.get("reply").getAsLong() : 0;
                 d.c.posts.add(0, post);
+                PhoneApps.bingoEvent(p, "post");
                 while (d.c.posts.size() > PhoneData.MAX_POSTS) d.c.posts.remove(d.c.posts.size() - 1);
                 d.setDirty();
                 // 返信なら相手に通知

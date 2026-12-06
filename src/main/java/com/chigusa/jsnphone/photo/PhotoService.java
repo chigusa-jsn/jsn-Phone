@@ -97,6 +97,7 @@ public final class PhotoService {
         ph.place = m.length > 2 ? m[2].substring(0, Math.min(60, m[2].length())) : "";
         d.c.photos.add(0, ph);
         d.setDirty();
+        com.chigusa.jsnphone.net.PhoneApps.bingoEvent(p, "photo");
         handle(p, d, "list", new JsonObject());
     }
 
