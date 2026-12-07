@@ -337,6 +337,10 @@ public final class PhoneServer {
             j.addProperty("name", d.name(id));
             ServerPlayer op = online(p.server, id);
             j.addProperty("online", op != null);
+            if (op != null) {
+                String jl = PhoneApps.jobLine(op);
+                if (!jl.isEmpty()) j.addProperty("job", jl);
+            }
             if (op != null && d.settings(id).share) {
                 j.addProperty("dim", op.level().dimension().location().toString());
                 j.addProperty("x", op.getX());

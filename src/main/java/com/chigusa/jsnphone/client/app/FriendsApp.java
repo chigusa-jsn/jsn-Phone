@@ -90,10 +90,12 @@ public class FriendsApp extends App {
             g.pose().translate(x + 26, yy + 13, 0);
             g.pose().scale(0.8F, 0.8F, 1);
             g.drawString(font, cut(where(f), (int) ((w - 30) / 0.8)), 0, 0, 0xFFFFFF);
+            boolean job = f.has("job");
+            if (job) g.drawString(font, cut("§e" + str(f, "job"), (int) ((w - 30) / 0.8)), 0, 11, 0xFFFFFF);
             g.pose().popPose();
             String id = str(f, "uuid"), n = str(f, "name");
             s.button(g, x + w - 26, yy + 2, 22, 10, "§7✉", 0xFF2A2A34, mx, my, () -> s.openApp(new MessagesApp(id, n)));
-            yy += 26;
+            yy += job ? 34 : 26;
         }
         if (arr(o, "friends").isEmpty()) g.drawCenteredString(font, "§7「さがす」でフレンドをふやそう", x + w / 2, y + 30, 0xFFFFFF);
         contentH = yy + scroll - y + 40;

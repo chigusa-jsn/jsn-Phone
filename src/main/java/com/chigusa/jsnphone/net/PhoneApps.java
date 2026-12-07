@@ -120,6 +120,26 @@ public final class PhoneApps {
         PhoneServer.send(p, "jsncraft", o);
     }
 
+    /** フレンド一覧に出す職業（例「剣士 Lv12・料理人 Lv5」）。jsn-Craft がなければ空 */
+    public static String jobLine(ServerPlayer op) {
+        try {
+            if (!ModList.get().isLoaded("jsn_craft")) return "";
+            if (craftInfo == null) craftInfo = Class.forName("com.chigusa.jsncraft.compat.PhoneBridge").getMethod("info", ServerPlayer.class);
+            JsonObject o = JsonParser.parseString((String) craftInfo.invoke(null, op)).getAsJsonObject();
+            StringBuilder sb = new StringBuilder();
+            for (String k : new String[]{"combat", "life"}) {
+                if (!o.has(k)) continue;
+                JsonObject j = o.getAsJsonObject(k);
+                if (!j.has("name")) continue;
+                if (sb.length() > 0) sb.append("・");
+                sb.append(j.get("name").getAsString()).append(" Lv").append(j.get("level").getAsInt());
+            }
+            return sb.toString();
+        } catch (Throwable t) {
+            return "";
+        }
+    }
+
     // ================= カジノチップ（jsn-Craft） =================
     private static Method craftChips;
 
