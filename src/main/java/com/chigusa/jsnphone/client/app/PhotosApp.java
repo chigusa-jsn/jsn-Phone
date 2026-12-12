@@ -18,6 +18,7 @@ public class PhotosApp extends App {
     private String open = "";     // 大きく見ている写真
     private boolean picking;      // 送る相手をえらび中
     private boolean confirmDelete;
+    private final java.util.LinkedHashMap<String, String> chosen = new java.util.LinkedHashMap<>();   // 送る相手（uuid → 名前）
     private static final DateTimeFormatter F = DateTimeFormatter.ofPattern("yyyy/M/d HH:mm").withZone(ZoneId.systemDefault());
 
     @Override
@@ -94,6 +95,11 @@ public class PhotosApp extends App {
         int ih = Math.round(w * PhotoCache.aspect(id));
         int iy = y + 22;
         PhotoCache.draw(g, id, x, iy, w, ih, false);
+        if (mx >= x && mx < x + w && my >= iy && my < iy + ih) {
+            g.fill(x, iy, x + w, iy + ih, 0x20FFFFFF);
+            g.drawString(font, "§fクリックで拡大", x + 4, iy + ih - 11, 0xFFFFFF, true);
+        }
+        s.hot(x, iy, w, ih, () -> com.chigusa.jsnphone.client.PhotoViewScreen.open(id));
         int yy = iy + ih + 6;
         g.drawString(font, "§f" + F.format(Instant.ofEpochMilli(lng(ph, "time"))) + " §8" + PhoneTime.ago(lng(ph, "time")), x + 6, yy, 0xFFFFFF, false);
         yy += 11;
@@ -107,6 +113,7 @@ public class PhotosApp extends App {
         yy += 22;
         s.button(g, x + 6, yy, bw, 18, "メッセージで送る", 0xFF30A050, mx, my, () -> {
             picking = true;
+            chosen.clear();
             scroll = 0;
         });
         yy += 22;
@@ -126,24 +133,41 @@ public class PhotosApp extends App {
     }
 
     private void pick(GuiGraphics g, int x, int y, int w, int h, int mx, int my, JsonObject o) {
-        int top = y + 22;
-        g.enableScissor(x, top, x + w, y + h);
+        int top = y + 22, bottom = y + h - 26;
+        g.enableScissor(x, top, x + w, bottom);
         int yy = top - scroll;
         for (JsonElement e : arr(o, "people")) {
             JsonObject p = e.getAsJsonObject();
             String uid = str(p, "uuid"), n = str(p, "name");
+            boolean on = chosen.containsKey(uid);
+            if (on) g.fill(x, yy, x + w, yy + 24, 0x3030A050);
             avatar(g, n, x + 6, yy + 3, 18);
-            g.drawString(font, cut(n, w - 40), x + 30, yy + 8, 0xFFFFFF, false);
-            if (yy >= top) s.hot(x, yy, w, 24, () -> {
-                request("messages", "send", obj("to", uid, "text", "", "photo", open));
-                picking = false;
-                s.openApp(new MessagesApp(uid, n));
+            g.drawString(font, cut(n, w - 52), x + 30, yy + 8, 0xFFFFFF, false);
+            // チェックの四角
+            int cx = x + w - 18, cy = yy + 7;
+            g.fill(cx, cy, cx + 11, cy + 11, on ? 0xFF30A050 : 0xFF50505A);
+            g.fill(cx + 1, cy + 1, cx + 10, cy + 10, on ? 0xFF30A050 : 0xFF1A1A20);
+            if (on) g.drawString(font, "§f✔", cx + 2, cy + 2, 0xFFFFFF, false);
+            if (yy >= top && yy + 24 <= bottom + 24) s.hot(x, Math.max(yy, top), w, Math.min(24, bottom - Math.max(yy, top)), () -> {
+                if (chosen.containsKey(uid)) chosen.remove(uid);
+                else chosen.put(uid, n);
             });
             yy += 26;
         }
         g.disableScissor();
         if (arr(o, "people").isEmpty()) g.drawCenteredString(font, "§7送れる相手がいないよ", x + w / 2, y + 60, 0xFFFFFF);
-        contentH = yy + scroll - top;
-        header(g, x, y, w, "だれに送る？", mx, my);
+        contentH = yy + scroll - top + 26;
+        int n = chosen.size();
+        s.button(g, x + 6, y + h - 22, w - 12, 18, n == 0 ? "§7相手をえらんでね" : "§l" + n + "人に送る", n == 0 ? 0xFF34343C : 0xFF30A050, mx, my, () -> {
+            if (chosen.isEmpty()) return;
+            for (String uid : chosen.keySet()) request("messages", "send", obj("to", uid, "text", "", "photo", open));
+            picking = false;
+            if (chosen.size() == 1) {
+                var first = chosen.entrySet().iterator().next();
+                s.openApp(new MessagesApp(first.getKey(), first.getValue()));
+            }
+            chosen.clear();
+        });
+        header(g, x, y, w, "だれに送る？（何人でも）", mx, my);
     }
 }

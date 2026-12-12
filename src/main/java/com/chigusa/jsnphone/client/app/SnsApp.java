@@ -84,6 +84,7 @@ public class SnsApp extends App {
                 }
                 if (!photo.isEmpty()) {
                     com.chigusa.jsnphone.client.PhotoCache.draw(g, photo, x + 26, ly + 1, pw, phH - 4, false);
+                    s.hot(x + 26, ly + 1, pw, phH - 4, () -> com.chigusa.jsnphone.client.PhotoViewScreen.open(photo));
                     ly += phH;
                 }
                 long id = lng(p, "id");

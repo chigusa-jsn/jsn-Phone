@@ -27,6 +27,8 @@ import java.util.UUID;
  */
 public final class PhoneChest extends SavedData {
     public static final int SIZE = 27;
+    /** 今開いている箱（プレイヤーごと） */
+    private static final Map<UUID, SimpleContainer> OPEN = new HashMap<>();
     private final Map<UUID, NonNullList<ItemStack>> boxes = new HashMap<>();
     private HolderLookup.Provider reg;
 
@@ -79,6 +81,13 @@ public final class PhoneChest extends SavedData {
 
     /** 品物を届ける（同じものに重ねて、あいているマスへ）。入りきらなかった分を返す */
     public ItemStack deposit(UUID id, ItemStack stack) {
+        // 開いている最中なら、開いている箱に入れる（箱を閉じたときに上書きされて消えないように）
+        SimpleContainer openBox = OPEN.get(id);
+        if (openBox != null) {
+            ItemStack left = openBox.addItem(stack.copy());
+            openBox.setChanged();
+            return left;
+        }
         NonNullList<ItemStack> list = box(id);
         ItemStack left = stack.copy();
         for (int i = 0; i < SIZE && !left.isEmpty(); i++) {
@@ -125,9 +134,11 @@ public final class PhoneChest extends SavedData {
             public void stopOpen(Player player) {
                 super.stopOpen(player);
                 setChanged();
+                OPEN.remove(player.getUUID(), this);
                 player.level().playSound(null, player.blockPosition(), SoundEvents.ENDER_CHEST_CLOSE, SoundSource.PLAYERS, 0.4F, 1.4F);
             }
         };
+        OPEN.put(p.getUUID(), box);
         p.openMenu(new SimpleMenuProvider((id, inv, pl) -> ChestMenu.threeRows(id, inv, box), Component.literal("📦 スマホチェスト")));
         p.level().playSound(null, p.blockPosition(), SoundEvents.ENDER_CHEST_OPEN, SoundSource.PLAYERS, 0.4F, 1.4F);
     }

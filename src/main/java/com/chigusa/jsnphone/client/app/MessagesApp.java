@@ -160,6 +160,7 @@ public class MessagesApp extends App {
             if (!photo.isEmpty()) {
                 int ph = photoH(photo, maxW);
                 com.chigusa.jsnphone.client.PhotoCache.draw(g, photo, bx + 2, yy + 2, bw - 4, ph, false);
+                s.hot(bx + 2, yy + 2, bw - 4, ph, () -> com.chigusa.jsnphone.client.PhotoViewScreen.open(photo));
                 // 右上の「保存」：自分のパソコンに保存
                 int sx = bx + bw - 30, sy = yy + 4;
                 g.fill(sx, sy, sx + 26, sy + 11, 0xC0000000);
