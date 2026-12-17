@@ -57,7 +57,15 @@ public class PhoneData extends SavedData {
     private static PhoneData load(CompoundTag tag, HolderLookup.Provider reg) {
         PhoneData d = new PhoneData();
         try {
-            Content c = GSON.fromJson(tag.getString("json"), Content.class);
+            String json;
+            if (tag.contains("parts")) {   // 長いので分けて保存してある
+                StringBuilder sb = new StringBuilder();
+                for (net.minecraft.nbt.Tag t : tag.getList("parts", net.minecraft.nbt.Tag.TAG_STRING)) sb.append(t.getAsString());
+                json = sb.toString();
+            } else {
+                json = tag.getString("json");
+            }
+            Content c = GSON.fromJson(json, Content.class);
             if (c != null) d.c = c;
         } catch (Exception ignored) {
         }
@@ -66,7 +74,18 @@ public class PhoneData extends SavedData {
 
     @Override
     public CompoundTag save(CompoundTag tag, HolderLookup.Provider reg) {
-        tag.putString("json", GSON.toJson(c));
+        // NBT の文字列は 64KB までしか保存できず、超えると中身が空で保存されて全部消えてしまう。
+        // なので 1 万文字ずつ（日本語でも 30KB 以内）に分けて保存する
+        String json = GSON.toJson(c);
+        net.minecraft.nbt.ListTag parts = new net.minecraft.nbt.ListTag();
+        int i = 0;
+        while (i < json.length()) {
+            int end = Math.min(json.length(), i + 10000);
+            if (end < json.length() && Character.isHighSurrogate(json.charAt(end - 1))) end--;   // 絵文字を途中で切らない
+            parts.add(net.minecraft.nbt.StringTag.valueOf(json.substring(i, end)));
+            i = end;
+        }
+        tag.put("parts", parts);
         return tag;
     }
 
