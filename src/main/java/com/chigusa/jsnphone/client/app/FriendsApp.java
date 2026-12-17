@@ -12,6 +12,8 @@ public class FriendsApp extends App {
     private int tab;   // 0=フレンド 1=レーダー 2=申請 3=さがす
     private static final String[] TABS = {"フレンド", "レーダー", "申請", "さがす"};
     private int range = 256;
+    /** 詳しく見ているフレンド（null なら一覧） */
+    private String detail;
 
     @Override
     public String title() {
@@ -32,6 +34,15 @@ public class FriendsApp extends App {
     public void render(GuiGraphics g, int x, int y, int w, int h, int mx, int my, float pt) {
         g.fill(x, y, x + w, y + h, 0xFF121620);
         JsonObject o = PhoneClient.CACHE.get("friends");
+        if (detail != null) {
+            JsonObject f = find(o, detail);
+            if (f != null) {
+                detail(g, x, y, w, h, mx, my, f);
+                header(g, x, y, w, str(f, "name"), mx, my);
+                return;
+            }
+            detail = null;
+        }
         int tw = w / 4;
         for (int i = 0; i < 4; i++) {
             int t = i;
@@ -83,6 +94,12 @@ public class FriendsApp extends App {
         int yy = y + 2 - scroll;
         for (JsonElement e : arr(o, "friends")) {
             JsonObject f = e.getAsJsonObject();
+            String fid = str(f, "uuid");
+            boolean job0 = f.has("job");
+            s.hot(x, Math.max(yy, y), w, (job0 ? 34 : 26) - Math.max(0, y - yy), () -> {   // タップで詳しく
+                detail = fid;
+                scroll = 0;
+            });
             avatar(g, str(f, "name"), x + 4, yy + 3, 18);
             g.fill(x + 18, yy + 15, x + 23, yy + 20, bool(f, "online") ? 0xFF40E040 : 0xFF707070);
             g.drawString(font, "§l" + cut(str(f, "name"), w - 60), x + 26, yy + 2, 0xFFFFFF);
@@ -99,6 +116,103 @@ public class FriendsApp extends App {
         }
         if (arr(o, "friends").isEmpty()) g.drawCenteredString(font, "§7「さがす」でフレンドをふやそう", x + w / 2, y + 30, 0xFFFFFF);
         contentH = yy + scroll - y + 40;
+    }
+
+    private static JsonObject find(JsonObject o, String id) {
+        for (JsonElement e : arr(o, "friends")) {
+            JsonObject f = e.getAsJsonObject();
+            if (str(f, "uuid").equals(id)) return f;
+        }
+        return null;
+    }
+
+    @Override
+    public boolean back() {
+        if (detail != null) {
+            detail = null;
+            return true;
+        }
+        return false;
+    }
+
+    /** フレンドの詳しいページ：場所・距離・方角・バイオーム・体力 */
+    private void detail(GuiGraphics g, int x, int y, int w, int h, int mx, int my, JsonObject f) {
+        int cx = x + w / 2, yy = y + 24;
+        String name = str(f, "name"), id = str(f, "uuid");
+        boolean on = bool(f, "online");
+        avatar(g, name, cx - 16, yy, 32);
+        g.fill(cx + 12, yy + 26, cx + 18, yy + 32, on ? 0xFF40E040 : 0xFF707070);
+        yy += 36;
+        g.drawCenteredString(font, "§l" + cut(name, w - 10), cx, yy, 0xFFFFFF);
+        yy += 11;
+        if (f.has("job")) {
+            g.drawCenteredString(font, cut("§e" + str(f, "job"), w - 10), cx, yy, 0xFFFFFF);
+            yy += 11;
+        }
+        yy += 4;
+        g.fill(x + 6, yy, x + w - 6, yy + 1, 0x40FFFFFF);
+        yy += 6;
+        Player me = Minecraft.getInstance().player;
+        if (!on) {
+            g.drawCenteredString(font, "§7オフライン", cx, yy + 6, 0xFFFFFF);
+            yy += 24;
+        } else if (!f.has("x")) {
+            g.drawCenteredString(font, "§7場所はひみつにしているよ", cx, yy + 6, 0xFFFFFF);
+            yy += 24;
+        } else {
+            String dim = str(f, "dim");
+            int fx = (int) Math.floor(f.get("x").getAsDouble()), fy = (int) Math.floor(f.get("y").getAsDouble()), fz = (int) Math.floor(f.get("z").getAsDouble());
+            row(g, x, w, yy, "場所", dimName(dim));
+            yy += 12;
+            if (f.has("biome")) {
+                String b = str(f, "biome");
+                String key = "biome." + b.replace(':', '.');
+                String label = net.minecraft.client.resources.language.I18n.exists(key) ? net.minecraft.client.resources.language.I18n.get(key) : b.substring(b.indexOf(':') + 1);
+                row(g, x, w, yy, "バイオーム", label);
+                yy += 12;
+            }
+            row(g, x, w, yy, "座標", fx + ", " + fy + ", " + fz);
+            yy += 12;
+            if (me != null && dim.equals(me.level().dimension().location().toString())) {
+                double dx = f.get("x").getAsDouble() - me.getX(), dy = f.get("y").getAsDouble() - me.getY(), dz = f.get("z").getAsDouble() - me.getZ();
+                int dist = (int) Math.sqrt(dx * dx + dz * dz);
+                row(g, x, w, yy, "きょり", dist + "m（" + dir(dx, dz) + (Math.abs(dy) >= 8 ? (dy > 0 ? "・" + (int) dy + "m上" : "・" + (int) -dy + "m下") : "") + "）");
+                yy += 12;
+                // 方角の矢印（自分の向きに合わせて）
+                double a = Math.atan2(dx, -dz) - Math.toRadians(me.getYRot() + 180);
+                int ax = cx, ay = yy + 16;
+                for (int i = 0; i < 12; i++) {
+                    int px = ax + (int) Math.round(Math.sin(a) * i), py = ay - (int) Math.round(Math.cos(a) * i);
+                    g.fill(px - 1, py - 1, px + 2, py + 2, 0xFF40E0FF);
+                }
+                int hx = ax + (int) Math.round(Math.sin(a) * 13), hy = ay - (int) Math.round(Math.cos(a) * 13);
+                g.fill(hx - 2, hy - 2, hx + 3, hy + 3, 0xFFFFFFFF);
+                yy += 34;
+            } else {
+                row(g, x, w, yy, "きょり", "§7ちがう場所にいるよ");
+                yy += 12;
+            }
+            if (f.has("hp")) {
+                float hp = f.get("hp").getAsFloat(), max = Math.max(1, f.get("maxhp").getAsFloat());
+                row(g, x, w, yy, "体力", (int) Math.ceil(hp) + " / " + (int) max);
+                int bx = x + 10, bw = w - 20;
+                g.fill(bx, yy + 10, bx + bw, yy + 13, 0xFF402020);
+                g.fill(bx, yy + 10, bx + (int) (bw * Math.min(1, hp / max)), yy + 13, 0xFFE04040);
+                yy += 18;
+            }
+        }
+        int bw = (w - 18) / 2;
+        s.button(g, x + 6, yy + 4, bw, 16, "✉ メッセージ", 0xFF2A2A34, mx, my, () -> s.openApp(new MessagesApp(id, name)));
+        if (on) s.button(g, x + 12 + bw, yy + 4, bw, 16, "☎ 電話", 0xFF30A050, mx, my, () -> {
+            request("call", "dial", obj("to", id));
+            s.openApp(new CallApp());
+        });
+        s.button(g, x + 6, yy + 24, w - 12, 14, "§7← 一覧にもどる", 0xFF20242E, mx, my, () -> detail = null);
+    }
+
+    private void row(GuiGraphics g, int x, int w, int y, String label, String value) {
+        g.drawString(font, "§7" + label, x + 8, y, 0xFFFFFF);
+        g.drawString(font, cut(value, w - 70), x + 62, y, 0xFFFFFF);
     }
 
     private void radar(GuiGraphics g, int x, int y, int w, int h, int mx, int my, JsonObject o) {

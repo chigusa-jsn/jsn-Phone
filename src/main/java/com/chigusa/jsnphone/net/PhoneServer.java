@@ -346,6 +346,9 @@ public final class PhoneServer {
                 j.addProperty("x", op.getX());
                 j.addProperty("y", op.getY());
                 j.addProperty("z", op.getZ());
+                op.level().getBiome(op.blockPosition()).unwrapKey().ifPresent(k -> j.addProperty("biome", k.location().toString()));
+                j.addProperty("hp", op.getHealth());
+                j.addProperty("maxhp", op.getMaxHealth());
             }
             fr.add(j);
         }
