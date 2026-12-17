@@ -90,6 +90,8 @@ public class PhotosApp extends App {
         s.button(g, x + w - 30, y + h - 30, 26, 26, "◎", s.accent(), mx, my, CameraMode::startSoon);
     }
 
+    private int printSize = 1;
+
     private void detail(GuiGraphics g, int x, int y, int w, int h, int mx, int my, JsonObject ph) {
         String id = str(ph, "id");
         int ih = Math.round(w * PhotoCache.aspect(id));
@@ -118,6 +120,11 @@ public class PhotosApp extends App {
         });
         yy += 22;
         s.button(g, x + 6, yy, bw, 18, "パソコンに保存", 0xFF7A5AC8, mx, my, () -> PhotoCache.export(id));
+        yy += 22;
+        // 壁に貼る写真にする（大きさを選んで、紙1枚）
+        int[] sz = com.chigusa.jsnphone.frame.PhotoFrames.SIZES[printSize];
+        s.button(g, x + 6, yy, 34, 18, sz[0] + "×" + sz[1], 0xFF5A4A34, mx, my, () -> printSize = (printSize + 1) % com.chigusa.jsnphone.frame.PhotoFrames.SIZES.length);
+        s.button(g, x + 42, yy, bw - 36, 18, "壁に貼る写真に（紙1枚）", 0xFF8A6A3A, mx, my, () -> request("photos", "print", obj("id", id, "w", sz[0], "h", sz[1])));
         yy += 22;
         if (confirmDelete) {
             s.button(g, x + 6, yy, bw / 2 - 1, 18, "§l消す", 0xFFC03030, mx, my, () -> {

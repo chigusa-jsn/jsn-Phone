@@ -3,5 +3,7 @@
   "key.categories.jsn_phone": "jsn-Phone",
   "key.jsn_phone.open": "Open Phone",
   "curios.identifier.phone": "Phone",
-  "curios.modifiers.phone": "When in phone slot:"
+  "curios.modifiers.phone": "When in phone slot:",
+  "item.jsn_phone.photo_print": "Photo Print",
+  "entity.jsn_phone.photo_frame": "Photo"
 }

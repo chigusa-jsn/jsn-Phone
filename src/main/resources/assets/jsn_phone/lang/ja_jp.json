@@ -3,5 +3,7 @@
   "key.categories.jsn_phone": "jsn-Phone",
   "key.jsn_phone.open": "スマホを開く",
   "curios.identifier.phone": "スマホ",
-  "curios.modifiers.phone": "スマホに入れたとき："
+  "curios.modifiers.phone": "スマホに入れたとき：",
+  "item.jsn_phone.photo_print": "壁に貼る写真",
+  "entity.jsn_phone.photo_frame": "写真"
 }

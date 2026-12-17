@@ -58,6 +58,7 @@ public class JsnPhone {
     public JsnPhone(IEventBus modBus) {
         COMPONENTS.register(modBus);
         SERIALIZERS.register(modBus);
+        com.chigusa.jsnphone.frame.PhotoFrames.register(modBus);   // 壁に貼る写真（ITEMS より先に読みこむ）
         ITEMS.register(modBus);
         TABS.register(modBus);
         modBus.addListener(PhoneNet::register);

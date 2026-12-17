@@ -124,6 +124,26 @@ public final class PhotoService {
                 }
                 return;
             }
+            case "print" -> {
+                // 壁に貼る写真にする：紙1枚（クリエイティブはいらない）
+                PhoneData.Photo ph = find(d, id);
+                int w = in.has("w") ? in.get("w").getAsInt() : 1, h = in.has("h") ? in.get("h").getAsInt() : 1;
+                if (ph == null || !ph.owner.equals(me) || !com.chigusa.jsnphone.frame.PhotoFrames.allowed(w, h)) return;
+                if (!p.getAbilities().instabuild) {
+                    int slot = -1;
+                    for (int i = 0; i < p.getInventory().getContainerSize(); i++)
+                        if (p.getInventory().getItem(i).is(net.minecraft.world.item.Items.PAPER)) { slot = i; break; }
+                    if (slot < 0) {
+                        PhoneServer.notify(p, "photo", "紙がないよ", "写真を印刷するには、紙が1枚いるよ");
+                        return;
+                    }
+                    p.getInventory().getItem(slot).shrink(1);
+                }
+                net.minecraft.world.item.ItemStack print = com.chigusa.jsnphone.frame.PhotoPrintItem.make(id, w, h);
+                if (!p.getInventory().add(print)) p.drop(print, false);
+                PhoneServer.notify(p, "photo", "印刷したよ", w + "×" + h + " の写真。壁に右クリックで貼れるよ");
+                return;
+            }
             case "delete" -> {
                 PhoneData.Photo ph = find(d, id);
                 if (ph != null && ph.owner.equals(me)) {

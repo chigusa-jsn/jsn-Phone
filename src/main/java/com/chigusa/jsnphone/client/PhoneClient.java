@@ -51,6 +51,11 @@ public final class PhoneClient {
         public static void keys(RegisterKeyMappingsEvent event) {
             event.register(OPEN);
         }
+
+        @SubscribeEvent
+        public static void renderers(net.neoforged.neoforge.client.event.EntityRenderersEvent.RegisterRenderers event) {
+            event.registerEntityRenderer(com.chigusa.jsnphone.frame.PhotoFrames.ENTITY.get(), PhotoFrameRenderer::new);
+        }
     }
 
     public static void open() {
