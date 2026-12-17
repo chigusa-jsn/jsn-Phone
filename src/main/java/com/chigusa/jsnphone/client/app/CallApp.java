@@ -91,9 +91,16 @@ public class CallApp extends App {
             int a = (int) (0x80 * (1 - (s.ticks % 30) / 30.0));
             ring(g, cx, y + 70, r, a << 24 | 0x80E0FF);
         }
-        g.pose().pushPose();
-        avatar(g, name, cx - 20, y + 50, 40);
-        g.pose().popPose();
+        boolean video = state.equals("talking") && (com.chigusa.jsnphone.client.call.VideoCall.receiving() || bool(o, "otherVideo"));
+        if (video) {
+            // ビデオ通話：相手の映像
+            int vw = w - 8, vh = Math.min(76, Math.round(vw * com.chigusa.jsnphone.client.call.VideoCall.partnerAspect()));
+            com.chigusa.jsnphone.client.call.VideoCall.drawPartner(g, x + 4, y + 22, vw, vh);
+        } else {
+            g.pose().pushPose();
+            avatar(g, name, cx - 20, y + 50, 40);
+            g.pose().popPose();
+        }
         g.drawCenteredString(font, "§l" + cut(name, w - 10), cx, y + 100, 0xFFFFFF);
         String sub = switch (state) {
             case "ringing" -> "着信中" + ".".repeat(s.ticks / 10 % 4);
@@ -121,6 +128,20 @@ public class CallApp extends App {
         if (state.equals("ringing")) {
             s.button(g, x + 14, by, 50, 30, "§l出る", 0xFF30A050, mx, my, () -> request("call", "answer", null));
             s.button(g, x + w - 64, by, 50, 30, "§l断る", 0xFFC03030, mx, my, () -> request("call", "hangup", null));
+        } else if (state.equals("talking")) {
+            // カメラ（内カメラ）のON/OFF と 切る
+            boolean cam = com.chigusa.jsnphone.client.call.VideoCall.on();
+            s.button(g, x + 10, by, 56, 30, cam ? "§lカメラOFF" : "§lカメラON", cam ? 0xFF505868 : 0xFF3A7AD0, mx, my, () -> {
+                if (cam) com.chigusa.jsnphone.client.call.VideoCall.stop();
+                else {
+                    com.chigusa.jsnphone.client.call.VideoCall.start();
+                    s.onClose();   // スマホを閉じて、自分を映す
+                }
+            });
+            s.button(g, x + w - 66, by, 56, 30, "§l切る", 0xFFC03030, mx, my, () -> {
+                com.chigusa.jsnphone.client.call.VideoCall.stop();
+                request("call", "hangup", null);
+            });
         } else {
             s.button(g, cx - 30, by, 60, 30, "§l切る", 0xFFC03030, mx, my, () -> request("call", "hangup", null));
         }

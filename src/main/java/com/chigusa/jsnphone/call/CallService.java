@@ -26,6 +26,12 @@ public final class CallService {
         UUID caller, callee;
         long start;          // かけた時刻（ゲーム時刻）
         long talkStart = -1; // 話しはじめた時刻（本物の時刻）
+        boolean videoCaller, videoCallee;   // カメラをONにしているか
+        long lastCaller, lastCallee;        // 最後にコマを送った時刻（多すぎないように）
+
+        boolean video(UUID who) {
+            return who.equals(caller) ? videoCaller : videoCallee;
+        }
     }
 
     /** プレイヤー → いまの通話 */
@@ -68,6 +74,14 @@ public final class CallService {
                 if (c == null || !c.callee.equals(me) || c.talkStart >= 0) return;
                 c.talkStart = System.currentTimeMillis();
                 if (voiceLoaded()) Voice.join(c.caller, c.callee, "☎");
+                sendBoth(p, c);
+            }
+            case "video" -> {
+                Call c = CALLS.get(me);
+                if (c == null || c.talkStart < 0) return;
+                boolean on = in.has("on") && in.get("on").getAsBoolean();
+                if (c.caller.equals(me)) c.videoCaller = on;
+                else c.videoCallee = on;
                 sendBoth(p, c);
             }
             case "hangup" -> end(p, me, true);
@@ -144,9 +158,26 @@ public final class CallService {
             o.addProperty("with", other.toString());
             o.addProperty("name", PhoneData.get(p.server).name(other.toString()));
             o.addProperty("talkMs", c.talkStart >= 0 ? System.currentTimeMillis() - c.talkStart : 0);
+            o.addProperty("myVideo", c.video(p.getUUID()));
+            o.addProperty("otherVideo", c.video(other));
         }
         o.add("people", PhoneServer.people(p, PhoneData.get(p.server)));
         return o;
+    }
+
+    /** ビデオ通話の1コマを相手へ（1秒に6コマまで・カメラONのときだけ） */
+    public static void video(ServerPlayer p, byte[] jpg) {
+        Call c = CALLS.get(p.getUUID());
+        if (c == null || c.talkStart < 0 || jpg.length == 0 || jpg.length > 32_000) return;
+        UUID me = p.getUUID();
+        if (!c.video(me)) return;
+        long now = System.currentTimeMillis();
+        boolean isCaller = c.caller.equals(me);
+        if (now - (isCaller ? c.lastCaller : c.lastCallee) < 150) return;
+        if (isCaller) c.lastCaller = now;
+        else c.lastCallee = now;
+        ServerPlayer other = p.server.getPlayerList().getPlayer(isCaller ? c.callee : c.caller);
+        if (other != null) net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(other, new com.chigusa.jsnphone.net.PhoneNet.VideoDown(jpg));
     }
 
     public static boolean ringing(UUID player) {

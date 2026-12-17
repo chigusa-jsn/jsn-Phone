@@ -56,6 +56,21 @@ public final class PhoneNet {
         @Override public Type<? extends CustomPacketPayload> type() { return TYPE; }
     }
 
+    /** ビデオ通話の1コマ（JPEG）：画面 → サーバー → 通話の相手 */
+    public record VideoUp(byte[] jpg) implements CustomPacketPayload {
+        public static final Type<VideoUp> TYPE = new Type<>(JsnPhone.id("video_up"));
+        public static final StreamCodec<ByteBuf, VideoUp> STREAM_CODEC = StreamCodec.composite(
+                ByteBufCodecs.byteArray(32_000), VideoUp::jpg, VideoUp::new);
+        @Override public Type<? extends CustomPacketPayload> type() { return TYPE; }
+    }
+
+    public record VideoDown(byte[] jpg) implements CustomPacketPayload {
+        public static final Type<VideoDown> TYPE = new Type<>(JsnPhone.id("video_down"));
+        public static final StreamCodec<ByteBuf, VideoDown> STREAM_CODEC = StreamCodec.composite(
+                ByteBufCodecs.byteArray(32_000), VideoDown::jpg, VideoDown::new);
+        @Override public Type<? extends CustomPacketPayload> type() { return TYPE; }
+    }
+
     public static void register(RegisterPayloadHandlersEvent event) {
         PayloadRegistrar r = event.registrar("1");
         r.playToServer(Req.TYPE, Req.STREAM_CODEC, (p, c) -> c.enqueueWork(() -> {
@@ -66,6 +81,10 @@ public final class PhoneNet {
             if (c.player() instanceof ServerPlayer sp) com.chigusa.jsnphone.photo.PhotoService.chunk(sp, p.id(), p.index(), p.total(), p.data(), p.meta());
         }));
         r.playToClient(PhotoDown.TYPE, PhotoDown.STREAM_CODEC, (p, c) -> c.enqueueWork(() -> com.chigusa.jsnphone.client.PhotoCache.onData(p.id(), p.data())));
+        r.playToServer(VideoUp.TYPE, VideoUp.STREAM_CODEC, (p, c) -> c.enqueueWork(() -> {
+            if (c.player() instanceof ServerPlayer sp) com.chigusa.jsnphone.call.CallService.video(sp, p.jpg());
+        }));
+        r.playToClient(VideoDown.TYPE, VideoDown.STREAM_CODEC, (p, c) -> com.chigusa.jsnphone.client.call.VideoCall.onFrame(p.jpg()));
         r.playToClient(Notify.TYPE, Notify.STREAM_CODEC, (p, c) -> c.enqueueWork(() -> com.chigusa.jsnphone.client.PhoneClient.onNotify(p.kind(), p.title(), p.text())));
     }
 
