@@ -141,12 +141,52 @@ public class HomeApp extends App {
         return order;
     }
 
-    /** 覚えている順番 → まだ並べていない新しいアプリは後ろに */
+    /** 覚えている順番 → まだ並べていない新しいアプリは後ろに（ストアで消したアプリは出さない） */
     private static List<Apps.Info> ordered() {
         List<Apps.Info> out = new java.util.ArrayList<>();
         for (String id : order()) for (Apps.Info a : Apps.ALL) if (a.id().equals(id)) out.add(a);
         for (Apps.Info a : Apps.ALL) if (!out.contains(a)) out.add(a);
+        out.removeIf(a -> !installed(a.id()));
         return out;
+    }
+
+    // ---------------- ストアで入れる・消す ----------------
+    private static java.util.Set<String> hidden;
+
+    private static java.nio.file.Path hiddenFile() {
+        return net.minecraft.client.Minecraft.getInstance().gameDirectory.toPath().resolve("config").resolve("jsn_phone_hidden.txt");
+    }
+
+    private static java.util.Set<String> hidden() {
+        if (hidden == null) {
+            hidden = new java.util.HashSet<>();
+            try {
+                if (java.nio.file.Files.exists(hiddenFile()))
+                    for (String l : java.nio.file.Files.readAllLines(hiddenFile())) if (!l.isBlank()) hidden.add(l.trim());
+            } catch (Exception ignored) {
+            }
+        }
+        return hidden;
+    }
+
+    /** 消せないアプリ（設定・ストア） */
+    public static boolean core(String id) {
+        return id.equals("settings") || id.equals("store");
+    }
+
+    public static boolean installed(String id) {
+        return core(id) || !hidden().contains(id);
+    }
+
+    public static void setInstalled(String id, boolean on) {
+        if (core(id)) return;
+        if (on) hidden().remove(id);
+        else hidden().add(id);
+        try {
+            java.nio.file.Files.createDirectories(hiddenFile().getParent());
+            java.nio.file.Files.write(hiddenFile(), hidden());
+        } catch (Exception ignored) {
+        }
     }
 
     private static void swap(String a, String b) {

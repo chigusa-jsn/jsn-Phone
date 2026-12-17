@@ -60,8 +60,9 @@ public class PhoneScreen extends Screen {
 
     @Override
     protected void init() {
-        left = (width - W) / 2;
-        top = (height - H) / 2;
+        // 歩きスマホ：画面の右に寄せて、まわりの景色が見えるように
+        left = width >= W + 200 ? width - W - 16 : (width - W) / 2;
+        top = Math.max(2, (height - H) / 2);
         sx = left + 8;
         sy = top + 24;
         sw = W - 16;
@@ -139,8 +140,9 @@ public class PhoneScreen extends Screen {
 
     @Override
     public void render(GuiGraphics g, int mx, int my, float pt) {
-        renderTransparentBackground(g);
         nextHots.clear();
+        if (!(getFocused() instanceof EditBox eb && eb.isFocused()))
+            g.drawString(font, "§7WASD で歩ける", left + (W - font.width("WASD で歩ける")) / 2, top + H + 2, 0xFFFFFF, true);
         int c = caseColor();
         // 本体（ケース）
         g.fill(left + 2, top, left + W - 2, top + H, 0xFF101014);
@@ -205,6 +207,12 @@ public class PhoneScreen extends Screen {
     }
 
     @Override
+    public boolean mouseDragged(double mx, double my, int button, double dx, double dy) {
+        if (app != null && app.drag(mx, my, dx, dy)) return true;
+        return super.mouseDragged(mx, my, button, dx, dy);
+    }
+
+    @Override
     public boolean mouseScrolled(double mx, double my, double sx, double sy) {
         if (app != null && app.scroll(sy)) return true;
         return super.mouseScrolled(mx, my, sx, sy);
@@ -223,11 +231,38 @@ public class PhoneScreen extends Screen {
         }
         // 文字を打っているときは P キーなどで閉じない
         if (getFocused() instanceof EditBox eb && eb.isFocused()) return super.keyPressed(key, scan, mods);
+        // 歩きスマホ：移動のキーは、スマホを開いたままでも効く
+        if (move(key, scan, true)) return true;
         if (PhoneClient.OPEN.matches(key, scan)) {
             onClose();
             return true;
         }
         return super.keyPressed(key, scan, mods);
+    }
+
+    @Override
+    public boolean keyReleased(int key, int scan, int mods) {
+        move(key, scan, false);   // 文字を打っている途中でも、離したキーは止める
+        return super.keyReleased(key, scan, mods);
+    }
+
+    /** 移動のキー（前後左右・ジャンプ・しゃがみ・ダッシュ）なら押した／離したことにする */
+    private static boolean move(int key, int scan, boolean down) {
+        var o = Minecraft.getInstance().options;
+        boolean hit = false;
+        for (net.minecraft.client.KeyMapping k : new net.minecraft.client.KeyMapping[]{o.keyUp, o.keyDown, o.keyLeft, o.keyRight, o.keyJump, o.keyShift, o.keySprint}) {
+            if (k.matches(key, scan)) {
+                k.setDown(down);
+                hit = true;
+            }
+        }
+        return hit;
+    }
+
+    @Override
+    public void removed() {
+        super.removed();
+        net.minecraft.client.KeyMapping.releaseAll();
     }
 
     @Override

@@ -22,6 +22,9 @@ public class PhoneData extends SavedData {
     public static final int MAX_POSTS = 300, MAX_NEWS = 200, MAX_MESSAGES = 200, MAX_MEMOS = 50;
 
     public static class Message { public String from; public String text; public long time; public String photo; }
+    /** グループ（3人以上のメッセージ）。会話は threads の "g:<id>" */
+    public static class Group { public String name; public String owner; public List<String> members = new ArrayList<>(); public long created; }
+
     public static class Thread { public List<Message> messages = new ArrayList<>(); public Map<String, Long> read = new HashMap<>(); }
     public static class Post {
         public long id; public String author; public String name; public String text; public long time;
@@ -46,6 +49,12 @@ public class PhoneData extends SavedData {
         public Map<String, Long> newsRead = new HashMap<>();
         public Map<String, List<BankLog>> bank = new HashMap<>();
         public List<Photo> photos = new ArrayList<>();
+        public Map<String, Group> groups = new HashMap<>();
+    }
+
+    public Map<String, Group> groups() {
+        if (c.groups == null) c.groups = new HashMap<>();
+        return c.groups;
     }
 
     public Content c = new Content();

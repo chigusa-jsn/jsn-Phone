@@ -75,9 +75,12 @@ public final class PhoneServer {
         JsonObject o = new JsonObject();
         int unread = 0;
         for (Map.Entry<String, PhoneData.Thread> e : d.c.threads.entrySet()) {
-            if (!e.getKey().contains(me)) continue;
+            if (e.getKey().startsWith("g:")) {
+                PhoneData.Group g = d.groups().get(e.getKey());
+                if (g == null || !g.members.contains(me)) continue;
+            } else if (!e.getKey().contains(me)) continue;
             long read = e.getValue().read.getOrDefault(me, 0L);
-            for (PhoneData.Message m : e.getValue().messages) if (m.time > read && !m.from.equals(me)) unread++;
+            for (PhoneData.Message m : e.getValue().messages) if (m.time > read && !m.from.equals(me) && !m.from.isEmpty()) unread++;
         }
         long newsRead = d.c.newsRead.getOrDefault(me, 0L);
         int news = 0;
@@ -97,6 +100,85 @@ public final class PhoneServer {
     // ================= メッセージ =================
     static void messages(ServerPlayer p, PhoneData d, String action, JsonObject in) {
         String me = p.getStringUUID();
+        if (action.equals("group_create")) {
+            // グループを作る：自分 ＋ 選んだ人（2人以上）
+            List<String> mem = new ArrayList<>();
+            mem.add(me);
+            if (in.has("members"))
+                for (var el : in.getAsJsonArray("members")) {
+                    String u = el.getAsString();
+                    if (!u.equals(me) && d.c.names.containsKey(u) && !mem.contains(u)) mem.add(u);
+                }
+            if (mem.size() < 3 || mem.size() > 16) return;
+            String name = clip(in.has("name") ? in.get("name").getAsString().trim() : "", 24);
+            if (name.isEmpty()) {
+                StringBuilder sb = new StringBuilder();
+                for (String u : mem) sb.append(sb.length() == 0 ? "" : "、").append(d.name(u));
+                name = clip(sb.toString(), 24);
+            }
+            PhoneData.Group g = new PhoneData.Group();
+            g.name = name;
+            g.owner = me;
+            g.members = mem;
+            g.created = System.currentTimeMillis();
+            String id = "g:" + Long.toString(g.created, 36) + Integer.toString(p.getRandom().nextInt(1296), 36);
+            d.groups().put(id, g);
+            d.c.threads.put(id, new PhoneData.Thread());
+            d.setDirty();
+            for (String u : mem) {
+                ServerPlayer o = online(p.server, u);
+                if (o != null && o != p) notify(o, "message", "◆ " + name, p.getName().getString() + " がグループにさそったよ");
+            }
+            send(p, "messages", thread(d, me, id));
+            return;
+        }
+        if (action.equals("group_leave")) {
+            String id = in.has("id") ? in.get("id").getAsString() : "";
+            PhoneData.Group g = d.groups().get(id);
+            if (g != null && g.members.remove(me)) {
+                if (g.members.size() < 2) {
+                    d.groups().remove(id);
+                    d.c.threads.remove(id);
+                } else {
+                    PhoneData.Thread t = d.c.threads.computeIfAbsent(id, k -> new PhoneData.Thread());
+                    PhoneData.Message m = new PhoneData.Message();
+                    m.from = "";
+                    m.text = "（" + p.getName().getString() + " が抜けました）";
+                    m.time = System.currentTimeMillis();
+                    t.messages.add(m);
+                }
+                d.setDirty();
+            }
+            action = "list";
+        }
+        if (action.equals("send") && in.has("to") && in.get("to").getAsString().startsWith("g:")) {
+            String to = in.get("to").getAsString();
+            PhoneData.Group g = d.groups().get(to);
+            String text = clip(in.has("text") ? in.get("text").getAsString() : "", 200);
+            String photo = in.has("photo") ? in.get("photo").getAsString() : null;
+            if (photo != null && com.chigusa.jsnphone.photo.PhotoService.find(d, photo) == null) photo = null;
+            if (g == null || !g.members.contains(me) || (text.isEmpty() && photo == null)) return;
+            PhoneData.Thread t = d.c.threads.computeIfAbsent(to, k -> new PhoneData.Thread());
+            PhoneData.Message m = new PhoneData.Message();
+            m.from = me;
+            m.text = text;
+            m.photo = photo;
+            m.time = System.currentTimeMillis();
+            t.messages.add(m);
+            while (t.messages.size() > PhoneData.MAX_MESSAGES) t.messages.remove(0);
+            t.read.put(me, m.time);
+            d.setDirty();
+            for (String u : g.members) {
+                if (u.equals(me)) continue;
+                ServerPlayer o = online(p.server, u);
+                if (o != null) {
+                    notify(o, "message", "◆ " + g.name, p.getName().getString() + "：" + (text.isEmpty() ? "［写真］" : text));
+                    send(o, "messages_push", thread(d, u, to));
+                }
+            }
+            send(p, "messages", thread(d, me, to));
+            return;
+        }
         if (action.equals("send")) {
             String to = in.has("to") ? in.get("to").getAsString() : "";
             String text = clip(in.has("text") ? in.get("text").getAsString() : "", 200);
@@ -124,7 +206,8 @@ public final class PhoneServer {
         }
         if (action.equals("open")) {
             String with = in.has("with") ? in.get("with").getAsString() : "";
-            PhoneData.Thread t = d.c.threads.get(PhoneData.threadKey(me, with));
+            if (with.startsWith("g:") && (d.groups().get(with) == null || !d.groups().get(with).members.contains(me))) return;
+            PhoneData.Thread t = d.c.threads.get(with.startsWith("g:") ? with : PhoneData.threadKey(me, with));
             if (t != null) {
                 t.read.put(me, System.currentTimeMillis());
                 d.setDirty();
@@ -148,16 +231,36 @@ public final class PhoneServer {
             for (PhoneData.Message m : t.messages) if (m.time > read && !m.from.equals(me)) unread++;
             rows.add(new Object[]{other, last, unread});
         }
+        // グループ（まだ何も書かれていなくても出す）
+        for (Map.Entry<String, PhoneData.Group> e : d.groups().entrySet()) {
+            if (!e.getValue().members.contains(me)) continue;
+            PhoneData.Thread t = d.c.threads.computeIfAbsent(e.getKey(), k -> new PhoneData.Thread());
+            PhoneData.Message last;
+            if (t.messages.isEmpty()) {
+                last = new PhoneData.Message();
+                last.from = "";
+                last.text = "グループができました";
+                last.time = e.getValue().created;
+            } else last = t.messages.get(t.messages.size() - 1);
+            long read = t.read.getOrDefault(me, 0L);
+            int unread = 0;
+            for (PhoneData.Message m : t.messages) if (m.time > read && !me.equals(m.from) && !m.from.isEmpty()) unread++;
+            rows.add(new Object[]{e.getKey(), last, unread});
+        }
         rows.sort((x, y) -> Long.compare(((PhoneData.Message) y[1]).time, ((PhoneData.Message) x[1]).time));
         for (Object[] r : rows) {
             JsonObject j = new JsonObject();
-            j.addProperty("uuid", (String) r[0]);
-            j.addProperty("name", d.name((String) r[0]));
+            String key = (String) r[0];
+            PhoneData.Group grp = key.startsWith("g:") ? d.groups().get(key) : null;
+            j.addProperty("uuid", key);
+            j.addProperty("name", grp != null ? "◆ " + grp.name : d.name(key));
             PhoneData.Message lm = (PhoneData.Message) r[1];
-            j.addProperty("last", lm.text.isEmpty() && lm.photo != null ? "［写真］" : lm.text);
+            String body = lm.text.isEmpty() && lm.photo != null ? "［写真］" : lm.text;
+            if (grp != null && lm.from != null && !lm.from.isEmpty()) body = (lm.from.equals(me) ? "自分" : d.name(lm.from)) + "：" + body;
+            j.addProperty("last", body);
             j.addProperty("time", ((PhoneData.Message) r[1]).time);
             j.addProperty("unread", (int) r[2]);
-            j.addProperty("online", online(p.server, (String) r[0]) != null);
+            j.addProperty("online", grp == null && online(p.server, key) != null);
             list.add(j);
         }
         o.add("threads", list);
@@ -189,22 +292,38 @@ public final class PhoneServer {
     static JsonObject thread(PhoneData d, String me, String with) {
         JsonObject o = new JsonObject();
         o.addProperty("with", with);
-        o.addProperty("name", d.name(with));
+        PhoneData.Group grp = with.startsWith("g:") ? d.groups().get(with) : null;
+        o.addProperty("name", grp != null ? "◆ " + grp.name : d.name(with));
+        if (grp != null) {
+            o.addProperty("group", true);
+            JsonArray mem = new JsonArray();
+            for (String u : grp.members) mem.add(d.name(u));
+            o.add("members", mem);
+        }
         JsonArray msgs = new JsonArray();
-        PhoneData.Thread t = d.c.threads.get(PhoneData.threadKey(me, with));
+        PhoneData.Thread t = d.c.threads.get(grp != null ? with : PhoneData.threadKey(me, with));
         if (t != null) {
             int from = Math.max(0, t.messages.size() - 60);
             for (int i = from; i < t.messages.size(); i++) {
                 PhoneData.Message m = t.messages.get(i);
                 JsonObject j = new JsonObject();
                 j.addProperty("me", m.from.equals(me));
+                if (grp != null) {
+                    if (m.from.isEmpty()) j.addProperty("system", true);
+                    else if (!m.from.equals(me)) j.addProperty("from", d.name(m.from));
+                }
                 j.addProperty("text", m.text);
                 j.addProperty("time", m.time);
                 if (m.photo != null) j.addProperty("photo", m.photo);
                 msgs.add(j);
             }
-            long otherRead = t.read.getOrDefault(with, 0L);
-            o.addProperty("seen", otherRead);
+            if (grp == null) o.addProperty("seen", t.read.getOrDefault(with, 0L));
+            else {
+                // グループ：何人が読んだか（いちばん新しい自分のメッセージ）
+                JsonObject seenBy = new JsonObject();
+                for (String u : grp.members) if (!u.equals(me)) seenBy.addProperty(u, t.read.getOrDefault(u, 0L));
+                o.add("seenBy", seenBy);
+            }
         }
         o.add("messages", msgs);
         return o;

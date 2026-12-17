@@ -43,6 +43,11 @@ public abstract class App {
         return false;
     }
 
+    /** マウスでひっぱったとき（地図を動かすなど） */
+    public boolean drag(double mx, double my, double dx, double dy) {
+        return false;
+    }
+
     public boolean scroll(double amount) {
         int max = Math.max(0, contentH - (s.sh - 22));
         scroll = Math.max(0, Math.min(max, scroll - (int) (amount * 16)));

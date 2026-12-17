@@ -15,7 +15,10 @@ import java.util.List;
 public class MessagesApp extends App {
     private String with = "", withName = "";
     private boolean picking;   // 新しく送る相手を選ぶ
+    private boolean grouping;  // グループに入れる人を選ぶ
+    private final java.util.LinkedHashMap<String, String> chosen = new java.util.LinkedHashMap<>();
     private EditBox box;
+    private boolean confirmLeave;
 
     public MessagesApp() {}
 
@@ -57,6 +60,10 @@ public class MessagesApp extends App {
 
     @Override
     public boolean back() {
+        if (grouping) {
+            grouping = false;
+            return true;
+        }
         if (picking) {
             picking = false;
             return true;
@@ -69,6 +76,12 @@ public class MessagesApp extends App {
             return true;
         }
         return false;
+    }
+
+    @Override
+    public void onData(String app, JsonObject o) {
+        // グループを作ったら、そのままその会話を開く
+        if (app.equals("messages") && with.isEmpty() && o.has("group") && o.has("with")) openThread(str(o, "with"), str(o, "name"));
     }
 
     @Override
@@ -85,11 +98,61 @@ public class MessagesApp extends App {
         JsonObject o = PhoneClient.CACHE.get("messages");
         if (!with.isEmpty()) {
             renderThread(g, x, y, w, h, mx, my, o);
-            header(g, x, y, w, withName, mx, my);
+            String title = o != null && str(o, "with").equals(with) && o.has("name") ? str(o, "name") : withName;
+            header(g, x, y, w, title, mx, my);
+            if (with.startsWith("g:")) {
+                if (confirmLeave) {
+                    s.button(g, x + w - 58, y + 2, 54, 12, "§l本当に抜ける", 0xFFC03030, mx, my, () -> {
+                        request("messages", "group_leave", obj("id", with));
+                        confirmLeave = false;
+                        with = "";
+                        s.clearWidgetsFor(this);
+                        init();
+                    });
+                } else s.button(g, x + w - 30, y + 2, 26, 12, "抜ける", 0xFF404048, mx, my, () -> confirmLeave = true);
+            }
             return;
         }
         int yy = y + 22 - scroll;
+        if (grouping) {
+            // グループ：2人以上えらぶ
+            for (JsonElement e : arr(o, "people")) {
+                JsonObject p = e.getAsJsonObject();
+                String id = str(p, "uuid"), n = str(p, "name");
+                boolean on = chosen.containsKey(id);
+                row(g, x, yy, w, mx, my, (on ? "§a✔ " : "") + n, bool(p, "friend") ? "§b★フレンド" : "", 0, 0);
+                s.hot(x, yy, w, 26, () -> {
+                    if (chosen.containsKey(id)) chosen.remove(id);
+                    else if (chosen.size() < 15) chosen.put(id, n);
+                });
+                yy += 28;
+            }
+            contentH = yy + scroll - y + 30;
+            header(g, x, y, w, "グループに入れる人", mx, my);
+            int n = chosen.size();
+            s.button(g, x + 6, y + h - 22, w - 12, 18, n < 2 ? "§72人以上えらんでね" : "§l" + (n + 1) + "人でグループを作る", n < 2 ? 0xFF34343C : 0xFF30A050, mx, my, () -> {
+                if (chosen.size() < 2) return;
+                com.google.gson.JsonArray a = new com.google.gson.JsonArray();
+                for (String u : chosen.keySet()) a.add(u);
+                JsonObject req = new JsonObject();
+                req.add("members", a);
+                request("messages", "group_create", req);
+                grouping = false;
+                picking = false;
+                with = "";
+                chosen.clear();
+            });
+            return;
+        }
         if (picking) {
+            g.fill(x, yy, x + w, yy + 26, 0x2030A050);
+            g.drawString(font, "§a§l◆ グループを作る", x + 10, yy + 9, 0xFFFFFF);
+            s.hot(x, yy, w, 26, () -> {
+                grouping = true;
+                chosen.clear();
+                scroll = 0;
+            });
+            yy += 28;
             for (JsonElement e : arr(o, "people")) {
                 JsonObject p = e.getAsJsonObject();
                 row(g, x, yy, w, mx, my, str(p, "name"), (bool(p, "online") ? "§aオンライン" : "§7オフライン") + (bool(p, "friend") ? " §b★フレンド" : ""), 0, 0);
@@ -141,12 +204,25 @@ public class MessagesApp extends App {
         // 下から積む
         int bottom = y + h - 22, maxW = w * 2 / 3;
         int total = 0;
-        for (JsonElement e : msgs) total += bubbleH(e.getAsJsonObject(), maxW) + 6;
+        for (JsonElement e : msgs) total += bubbleH(e.getAsJsonObject(), maxW) + 6 + (e.getAsJsonObject().has("from") ? 6 : 0);
         contentH = total + 24;
         int yy = bottom - total + scroll;
         for (int i = 0; i < msgs.size(); i++) {
             JsonObject m = msgs.get(i).getAsJsonObject();
+            if (bool(m, "system")) {
+                g.drawCenteredString(font, "§8" + str(m, "text"), x + w / 2, yy + 2, 0xFFFFFF);
+                yy += bubbleH(m, maxW) + 6;
+                continue;
+            }
             boolean me = bool(m, "me");
+            if (m.has("from")) {
+                g.pose().pushPose();
+                g.pose().translate(x + 6, yy - 1, 0);
+                g.pose().scale(0.65F, 0.65F, 1);
+                g.drawString(font, "§7" + str(m, "from"), 0, 0, 0xFFFFFF);
+                g.pose().popPose();
+                yy += 6;
+            }
             String text = str(m, "text"), photo = str(m, "photo");
             List<FormattedCharSequence> lines = text.isEmpty() ? List.of() : wrap(text, maxW - 8);
             int bw = 0;
@@ -172,7 +248,7 @@ public class MessagesApp extends App {
                 g.drawString(font, l, bx + 4, ly, 0xFFFFFF, false);
                 ly += 9;
             }
-            String meta = PhoneTime.ago(lng(m, "time")) + (me && lng(m, "time") <= seen ? " 既読" : "");
+            String meta = PhoneTime.ago(lng(m, "time")) + (me && lng(m, "time") <= seen ? " 既読" : "") + (me ? seenCount(o, lng(m, "time")) : "");
             g.pose().pushPose();
             g.pose().translate(me ? bx - 2 : bx + bw + 2, yy + bh - 6, 0);
             g.pose().scale(0.6F, 0.6F, 1);
@@ -189,7 +265,16 @@ public class MessagesApp extends App {
         return Math.round((maxW - 4) * com.chigusa.jsnphone.client.PhotoCache.aspect(photo));
     }
 
+    /** グループで、このメッセージを読んだ人数 */
+    private static String seenCount(JsonObject o, long time) {
+        if (o == null || !o.has("seenBy")) return "";
+        int n = 0;
+        for (var e : o.getAsJsonObject("seenBy").entrySet()) if (e.getValue().getAsLong() >= time) n++;
+        return n > 0 ? " 既読" + n : "";
+    }
+
     private int bubbleH(JsonObject m, int maxW) {
+        if (bool(m, "system")) return 6;
         String text = str(m, "text"), photo = str(m, "photo");
         int h = text.isEmpty() ? 0 : wrap(text, maxW - 8).size() * 9;
         if (!photo.isEmpty()) h += photoH(photo, maxW) + (text.isEmpty() ? -2 : 2);
