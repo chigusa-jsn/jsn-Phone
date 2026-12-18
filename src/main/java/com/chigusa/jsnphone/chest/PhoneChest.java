@@ -66,7 +66,13 @@ public final class PhoneChest extends SavedData {
             NonNullList<ItemStack> list = e.getValue();
             for (int i = 0; i < list.size(); i++) {
                 if (list.get(i).isEmpty()) continue;
-                CompoundTag t = (CompoundTag) list.get(i).save(reg, new CompoundTag());
+                CompoundTag t;
+                try {
+                    t = (CompoundTag) list.get(i).save(reg, new CompoundTag());
+                } catch (Exception ex) {   // 1つ保存できなくても、ほかの人の箱が消えないように
+                    com.mojang.logging.LogUtils.getLogger().error("スマホのチェストのアイテムを保存できませんでした: {}", list.get(i), ex);
+                    continue;
+                }
                 t.putByte("Slot", (byte) i);
                 l.add(t);
             }
