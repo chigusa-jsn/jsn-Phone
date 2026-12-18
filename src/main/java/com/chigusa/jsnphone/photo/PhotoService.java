@@ -23,7 +23,7 @@ import java.util.UUID;
  * 送るときは小分け（パケットの大きさに上限がある）。
  */
 public final class PhotoService {
-    public static final int MAX_BYTES = 600_000, MAX_PER_PLAYER = 60, CHUNK = 30_000;
+    public static final int MAX_BYTES = 600_000, MAX_PER_PLAYER = 200, CHUNK = 30_000;
 
     private static final class Upload {
         String id;
