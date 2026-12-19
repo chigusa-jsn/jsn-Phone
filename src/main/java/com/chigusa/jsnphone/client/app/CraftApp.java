@@ -7,8 +7,8 @@ import net.minecraft.client.gui.GuiGraphics;
 
 /** jsn-Craft：いまの職業・レベル・ステータス・スキル・カジノの記録 */
 public class CraftApp extends App {
-    private int tab;   // 0=職業 1=スキル 2=カジノ
-    private static final String[] TABS = {"職業", "スキル", "カジノ"};
+    private int tab;   // 0=職業 1=スキル 2=カジノ 3=弱点
+    private static final String[] TABS = {"職業", "スキル", "カジノ", "弱点"};
 
     @Override
     public String title() {
@@ -29,10 +29,10 @@ public class CraftApp extends App {
     public void render(GuiGraphics g, int x, int y, int w, int h, int mx, int my, float pt) {
         g.fill(x, y, x + w, y + h, 0xFF16121E);
         JsonObject o = PhoneClient.CACHE.get("jsncraft");
-        int tw = w / 3;
-        for (int i = 0; i < 3; i++) {
+        int tw = w / 4;
+        for (int i = 0; i < 4; i++) {
             int t = i;
-            s.button(g, x + i * tw, y + 19, i == 2 ? w - tw * 2 : tw, 14, TABS[i], tab == i ? 0xFF7A40C0 : 0xFF2A2434, mx, my, () -> {
+            s.button(g, x + i * tw, y + 19, i == 3 ? w - tw * 3 : tw, 14, TABS[i], tab == i ? 0xFF7A40C0 : 0xFF2A2434, mx, my, () -> {
                 tab = t;
                 scroll = 0;
             });
@@ -44,7 +44,8 @@ public class CraftApp extends App {
         else switch (tab) {
             case 0 -> jobs(g, x, top, w, o);
             case 1 -> skills(g, x, top, w, o);
-            default -> casino(g, x, top, w, o);
+            case 2 -> casino(g, x, top, w, o);
+            default -> dex(g, x, top, w, o);
         }
         g.disableScissor();
         header(g, x, y, w, title(), mx, my);
@@ -141,6 +142,32 @@ public class CraftApp extends App {
             g.drawString(font, r[1], x + w - 10 - font.width(r[1]), yy, 0xFFFFFF, false);
             g.fill(x + 8, yy + 11, x + w - 8, yy + 12, 0x20FFFFFF);
             yy += 15;
+        }
+        contentH = yy + scroll - y + 10;
+    }
+
+    /** 弱点の図鑑：自分が見つけた弱点・いまひとつだけ見える（ほかの人が見つけても「？？？」のまま） */
+    private void dex(GuiGraphics g, int x, int y, int w, JsonObject o) {
+        int yy = y + 4 - scroll;
+        g.drawString(font, "§7戦って見つけた弱点", x + 6, yy, 0xFFFFFF, false);
+        yy += 12;
+        var list = arr(o, "dex");
+        if (list.isEmpty()) {
+            g.drawString(font, "§8まだないよ", x + 6, yy, 0xFFFFFF, false);
+            g.drawString(font, "§8ボスを攻撃すると見つかる", x + 6, yy + 11, 0xFFFFFF, false);
+            yy += 24;
+        }
+        for (JsonElement e : list) {
+            JsonObject m = e.getAsJsonObject();
+            String resist = str(m, "resist");
+            int hgt = resist.isEmpty() ? 34 : 45;
+            g.fill(x + 4, yy, x + w - 4, yy + hgt, 0xFF221C2E);
+            g.drawString(font, "§f§l" + cut(str(m, "name"), w - 60), x + 8, yy + 3, 0xFFFFFF, false);
+            String k = "§7倒した " + num(m, "kills");
+            g.drawString(font, k, x + w - 8 - font.width(k), yy + 3, 0xFFFFFF, false);
+            g.drawString(font, "§6弱点 §e" + cut(str(m, "weak"), w - 50), x + 8, yy + 15, 0xFFFFFF, false);
+            if (!resist.isEmpty()) g.drawString(font, "§8いまひとつ §7" + cut(resist, w - 70), x + 8, yy + 26, 0xFFFFFF, false);
+            yy += hgt + 3;
         }
         contentH = yy + scroll - y + 10;
     }
