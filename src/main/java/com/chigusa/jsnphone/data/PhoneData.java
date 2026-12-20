@@ -29,6 +29,8 @@ public class PhoneData extends SavedData {
     public static class Post {
         public long id; public String author; public String name; public String text; public long time;
         public Set<String> likes = new LinkedHashSet<>(); public long replyTo; public String photo;
+        /** Discord に送ったメッセージの番号（送っていなければ null） */
+        public String discord;
     }
     public static class News { public String text; public String kind; public long time; public String player; }
     public static class Photo { public String id; public String owner; public long time; public String place; public int w, h; }

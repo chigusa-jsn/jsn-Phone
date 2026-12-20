@@ -350,6 +350,7 @@ public final class PhoneServer {
                 PhoneApps.bingoEvent(p, "post");
                 while (d.c.posts.size() > PhoneData.MAX_POSTS) d.c.posts.remove(d.c.posts.size() - 1);
                 d.setDirty();
+                com.chigusa.jsnphone.compat.DiscordRelay.post(p.server, post, replyName(d, post.replyTo), d::setDirty);
                 // 返信なら相手に通知
                 if (post.replyTo != 0) for (PhoneData.Post q : d.c.posts) if (q.id == post.replyTo && !q.author.equals(me)) {
                     ServerPlayer o = online(p.server, q.author);
@@ -365,12 +366,17 @@ public final class PhoneServer {
                         if (o != null) notify(o, "like", p.getName().getString() + " がいいね", q.text);
                     }
                     d.setDirty();
+                    com.chigusa.jsnphone.compat.DiscordRelay.likes(p.server, q, replyName(d, q.replyTo));
                 }
             }
             case "delete" -> {
                 long id = in.has("id") ? in.get("id").getAsLong() : -1;
                 boolean op = p.hasPermissions(2);
-                d.c.posts.removeIf(q -> q.id == id && (q.author.equals(me) || op));
+                d.c.posts.removeIf(q -> {
+                    if (q.id != id || !(q.author.equals(me) || op)) return false;
+                    com.chigusa.jsnphone.compat.DiscordRelay.delete(p.server, q);
+                    return true;
+                });
                 d.setDirty();
             }
             default -> {}
@@ -528,4 +534,11 @@ public final class PhoneServer {
     }
 
     private PhoneServer() {}
+
+    /** 返信先の投稿を書いた人の名前（返信でなければ null） */
+    private static String replyName(PhoneData d, long replyTo) {
+        if (replyTo == 0) return null;
+        for (PhoneData.Post q : d.c.posts) if (q.id == replyTo) return q.name;
+        return "だれか";
+    }
 }
