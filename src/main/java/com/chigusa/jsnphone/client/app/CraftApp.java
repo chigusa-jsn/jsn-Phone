@@ -52,6 +52,8 @@ public class CraftApp extends App {
             case 4 -> evo(g, x, top, w, h - 36, o, mx, my);
             default -> dex(g, x, top, w, o);
         }
+        // スクロールの上限は「画面の高さ − 見出し22」で決まるので、タブの段（36）のぶんを足して、下まで見えるようにする
+        if (o != null && !o.has("error")) contentH += 36 - 22;
         g.disableScissor();
         header(g, x, y, w, title(), mx, my);
     }
@@ -179,7 +181,7 @@ public class CraftApp extends App {
         }
         int[] yy = {top + 2 - scroll};
         if (root != null) row(g, x, w, root, kids, 0, yy, top, y + h);
-        contentH = yy[0] + scroll - top + 24;
+        contentH = yy[0] + scroll - top + 24 + 18;   // 上に固定した武器の切り替え（18）のぶんも足す
         g.disableScissor();
     }
 
