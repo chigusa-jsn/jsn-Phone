@@ -7,8 +7,9 @@ import net.minecraft.client.gui.GuiGraphics;
 
 /** jsn-Craft：いまの職業・レベル・ステータス・スキル・カジノの記録 */
 public class CraftApp extends App {
-    private int tab;   // 0=職業 1=スキル 2=カジノ 3=弱点
-    private static final String[] TABS = {"職業", "スキル", "カジノ", "弱点"};
+    private int tab;   // 0=職業 1=スキル 2=カジノ 3=弱点 4=武器
+    private static final String[] TABS = {"職業", "スキル", "カジノ", "弱点", "武器"};
+    private int weapon;   // 武器の図鑑で見ている武器
 
     @Override
     public String title() {
@@ -22,21 +23,24 @@ public class CraftApp extends App {
 
     @Override
     public void tick() {
-        if (s.ticks % 60 == 0) request("jsncraft", "get", null);
+        if (s.ticks % 60 == 0) request("jsncraft", tab == 4 ? "evo" : "get", null);
     }
 
     @Override
     public void render(GuiGraphics g, int x, int y, int w, int h, int mx, int my, float pt) {
         g.fill(x, y, x + w, y + h, 0xFF16121E);
         JsonObject o = PhoneClient.CACHE.get("jsncraft");
-        int tw = w / 4;
-        for (int i = 0; i < 4; i++) {
+        int n = TABS.length;
+        int tw = w / n;
+        for (int i = 0; i < n; i++) {
             int t = i;
-            s.button(g, x + i * tw, y + 19, i == 3 ? w - tw * 3 : tw, 14, TABS[i], tab == i ? 0xFF7A40C0 : 0xFF2A2434, mx, my, () -> {
+            s.button(g, x + i * tw, y + 19, i == n - 1 ? w - tw * (n - 1) : tw, 14, TABS[i], tab == i ? 0xFF7A40C0 : 0xFF2A2434, mx, my, () -> {
                 tab = t;
                 scroll = 0;
+                if (t == 4) request("jsncraft", "evo", null);
             });
         }
+        if (tab == 4) o = PhoneClient.CACHE.get("jsncraft_evo");
         int top = y + 36;
         g.enableScissor(x, top, x + w, y + h);
         if (o == null) g.drawCenteredString(font, "§7よみこみ中…", x + w / 2, top + 30, 0xFFFFFF);
@@ -45,6 +49,7 @@ public class CraftApp extends App {
             case 0 -> jobs(g, x, top, w, o);
             case 1 -> skills(g, x, top, w, o);
             case 2 -> casino(g, x, top, w, o);
+            case 4 -> evo(g, x, top, w, h - 36, o, mx, my);
             default -> dex(g, x, top, w, o);
         }
         g.disableScissor();
@@ -144,6 +149,81 @@ public class CraftApp extends App {
             yy += 15;
         }
         contentH = yy + scroll - y + 10;
+    }
+
+    /** 武器の図鑑：分岐ツリー。自分が進化台で作ったことのある武器だけ名前と絵が見える */
+    private void evo(GuiGraphics g, int x, int y, int w, int h, JsonObject o, int mx, int my) {
+        var ws = arr(o, "weapons");
+        if (ws.isEmpty()) {
+            g.drawCenteredString(font, "§7よみこみ中…", x + w / 2, y + 30, 0xFFFFFF);
+            return;
+        }
+        weapon = Math.floorMod(weapon, ws.size());
+        JsonObject wo = ws.get(weapon).getAsJsonObject();
+        // 武器の切り替え（上に固定）
+        g.fill(x, y, x + w, y + 16, 0xFF221C2E);
+        s.button(g, x + 2, y + 2, 14, 12, "<", 0xFF3A3050, mx, my, () -> { weapon--; scroll = 0; });
+        s.button(g, x + w - 16, y + 2, 14, 12, ">", 0xFF3A3050, mx, my, () -> { weapon++; scroll = 0; });
+        String head = "§l" + str(wo, "label") + " §r§7" + num(wo, "found") + "/" + num(wo, "total");
+        g.drawCenteredString(font, head, x + w / 2, y + 4, 0xFFFFFF);
+        int top = y + 18;
+        g.enableScissor(x, top, x + w, y + h);
+        // ツリーを、はじまりから枝ごとに並べる
+        java.util.Map<String, java.util.List<JsonObject>> kids = new java.util.HashMap<>();
+        JsonObject root = null;
+        for (JsonElement e : arr(wo, "nodes")) {
+            JsonObject n = e.getAsJsonObject();
+            String par = str(n, "parent");
+            if (par.isEmpty()) root = n;
+            else kids.computeIfAbsent(par, k -> new java.util.ArrayList<>()).add(n);
+        }
+        int[] yy = {top + 2 - scroll};
+        if (root != null) row(g, x, w, root, kids, 0, yy, top, y + h);
+        contentH = yy[0] + scroll - top + 24;
+        g.disableScissor();
+    }
+
+    private void row(GuiGraphics g, int x, int w, JsonObject n, java.util.Map<String, java.util.List<JsonObject>> kids, int depth, int[] yy, int top, int bottom) {
+        int rx = x + 4 + depth * 6;
+        int ry = yy[0];
+        boolean known = bool(n, "known");
+        if (ry > top - 14 && ry < bottom) {
+            if (depth > 0) g.fill(rx - 4, ry + 6, rx - 1, ry + 7, 0xFF5A5070);
+            if (known) {
+                net.minecraft.world.item.Item it = net.minecraft.core.registries.BuiltInRegistries.ITEM.get(
+                        net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("jsn_craft", str(n, "id")));
+                g.pose().pushPose();
+                g.pose().translate(rx, ry, 0);
+                g.pose().scale(0.75F, 0.75F, 1);
+                g.renderItem(new net.minecraft.world.item.ItemStack(it), 0, 0);
+                g.pose().popPose();
+            } else {
+                g.fill(rx, ry, rx + 12, ry + 12, 0xFF2A2434);
+                g.drawString(font, "§8?", rx + 3, ry + 2, 0xFFFFFF, false);
+            }
+            String col = known ? elemColor(str(n, "elem")) : "§8";
+            String tag = str(n, "tag");
+            g.drawString(font, col + cut(str(n, "name"), w - (rx - x) - 50), rx + 14, ry + 2, 0xFFFFFF, false);
+            String t = "§8" + num(n, "tier") + (tag.isEmpty() ? "" : " " + tag);
+            g.drawString(font, t, x + w - 4 - font.width(t), ry + 2, 0xFFFFFF, false);
+        }
+        yy[0] += 13;
+        for (JsonObject c : kids.getOrDefault(str(n, "id"), java.util.List.of())) row(g, x, w, c, kids, depth + 1, yy, top, bottom);
+    }
+
+    private static String elemColor(String e) {
+        return switch (e) {
+            case "fire" -> "§c";
+            case "light" -> "§e";
+            case "earth" -> "§6";
+            case "dark" -> "§5";
+            case "water" -> "§9";
+            case "ice" -> "§b";
+            case "wind" -> "§a";
+            case "thunder" -> "§e";
+            case "kiwami" -> "§d";
+            default -> "§f";
+        };
     }
 
     /** 弱点の図鑑：自分が見つけた弱点・いまひとつだけ見える（ほかの人が見つけても「？？？」のまま） */

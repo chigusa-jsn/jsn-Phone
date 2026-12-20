@@ -28,7 +28,10 @@ public final class PhoneApps {
         switch (app) {
             case "call" -> CallService.handle(p, action, in);
             case "bank" -> bank(p, d, action, in);
-            case "jsncraft" -> jsnCraft(p);
+            case "jsncraft" -> {
+                if (action.equals("evo")) jsnCraftEvo(p);
+                else jsnCraft(p);
+            }
             case "chest" -> com.chigusa.jsnphone.chest.PhoneChest.open(p);
             case "chips" -> chips(p, action, in);
             case "bingo" -> bingo(p, action, in);
@@ -118,6 +121,21 @@ public final class PhoneApps {
             o.addProperty("error", "jsn-Craft MODが入っていないよ");
         }
         PhoneServer.send(p, "jsncraft", o);
+    }
+
+    private static Method craftEvo;
+
+    /** 武器の図鑑（分岐ツリー） */
+    static void jsnCraftEvo(ServerPlayer p) {
+        JsonObject o;
+        try {
+            if (craftEvo == null) craftEvo = Class.forName("com.chigusa.jsncraft.compat.PhoneBridge").getMethod("evo", ServerPlayer.class);
+            o = JsonParser.parseString((String) craftEvo.invoke(null, p)).getAsJsonObject();
+        } catch (Throwable t) {
+            o = new JsonObject();
+            o.addProperty("error", "jsn-Craft MODが新しくないよ");
+        }
+        PhoneServer.send(p, "jsncraft_evo", o);
     }
 
     /** フレンド一覧に出す職業（例「剣士 Lv12・料理人 Lv5」）。jsn-Craft がなければ空 */
