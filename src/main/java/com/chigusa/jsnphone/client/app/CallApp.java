@@ -129,9 +129,9 @@ public class CallApp extends App {
             s.button(g, x + 14, by, 50, 30, "§l出る", 0xFF30A050, mx, my, () -> request("call", "answer", null));
             s.button(g, x + w - 64, by, 50, 30, "§l断る", 0xFFC03030, mx, my, () -> request("call", "hangup", null));
         } else if (state.equals("talking")) {
-            // カメラ（内カメラ）のON/OFF と 切る
+            // ビデオのON/OFF（2人そろって）と 切る
             boolean cam = com.chigusa.jsnphone.client.call.VideoCall.on();
-            s.button(g, x + 10, by, 56, 30, cam ? "§lカメラOFF" : "§lカメラON", cam ? 0xFF505868 : 0xFF3A7AD0, mx, my, () -> {
+            s.button(g, x + 10, by, 56, 30, cam ? "§lビデオOFF" : "§lビデオON", cam ? 0xFF505868 : 0xFF3A7AD0, mx, my, () -> {
                 if (cam) com.chigusa.jsnphone.client.call.VideoCall.stop();
                 else {
                     com.chigusa.jsnphone.client.call.VideoCall.start();

@@ -136,13 +136,27 @@ public class PhoneScreen extends Screen {
     public void tick() {
         ticks++;
         if (app != null) app.tick();
+        look();
+    }
+
+    /** 歩きスマホ：矢印キーで見回せる（文字を打っているときはしない） */
+    private void look() {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.player == null || getFocused() instanceof EditBox eb && eb.isFocused()) return;
+        long win = mc.getWindow().getWindow();
+        float dy = 0, dp = 0;
+        if (com.mojang.blaze3d.platform.InputConstants.isKeyDown(win, GLFW.GLFW_KEY_LEFT)) dy -= 6;
+        if (com.mojang.blaze3d.platform.InputConstants.isKeyDown(win, GLFW.GLFW_KEY_RIGHT)) dy += 6;
+        if (com.mojang.blaze3d.platform.InputConstants.isKeyDown(win, GLFW.GLFW_KEY_UP)) dp -= 4;
+        if (com.mojang.blaze3d.platform.InputConstants.isKeyDown(win, GLFW.GLFW_KEY_DOWN)) dp += 4;
+        if (dy != 0 || dp != 0) mc.player.turn(dy / 0.15, dp / 0.15);
     }
 
     @Override
     public void render(GuiGraphics g, int mx, int my, float pt) {
         nextHots.clear();
         if (!(getFocused() instanceof EditBox eb && eb.isFocused()))
-            g.drawString(font, "§7WASD で歩ける", left + (W - font.width("WASD で歩ける")) / 2, top + H + 2, 0xFFFFFF, true);
+            g.drawString(font, "§7WASD で歩ける・矢印キーで見回す", left + (W - font.width("WASD で歩ける・矢印キーで見回す")) / 2, top + H + 2, 0xFFFFFF, true);
         int c = caseColor();
         // 本体（ケース）
         g.fill(left + 2, top, left + W - 2, top + H, 0xFF101014);

@@ -80,8 +80,9 @@ public final class CallService {
                 Call c = CALLS.get(me);
                 if (c == null || c.talkStart < 0) return;
                 boolean on = in.has("on") && in.get("on").getAsBoolean();
-                if (c.caller.equals(me)) c.videoCaller = on;
-                else c.videoCallee = on;
+                // ビデオは2人そろって ON/OFF（片方だけ映っても意味がないので）
+                c.videoCaller = on;
+                c.videoCallee = on;
                 sendBoth(p, c);
             }
             case "hangup" -> end(p, me, true);
