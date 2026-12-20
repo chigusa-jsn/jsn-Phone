@@ -47,8 +47,9 @@ public final class DiscordRelay {
         Path photo = post.photo == null ? null
                 : server.getWorldPath(LevelResource.ROOT).resolve("jsn_phone_photos").resolve(post.photo + ".jpg");
         String name = post.name, author = post.author, content = content(post, replyToName);
+        String avatar = avatar(server, author);
         SENDER.execute(() -> {
-            String id = send(url, name, author, content, photo);
+            String id = send(url, name, avatar, content, photo);
             if (id != null) server.execute(() -> {
                 post.discord = id;
                 dirty.run();
@@ -132,13 +133,36 @@ public final class DiscordRelay {
     }
 
     /** 新しく送る。Discord のメッセージ番号を返す（失敗なら null） */
-    private static String send(String url, String name, String author, String content, Path photo) {
+    /**
+     * アイコンの画像URL。サーバーが知っている「今のスキン」の番号から作る（スキンを変えたばかりでも今のスキンになる）。
+     * わからないときは UUID から。
+     */
+    private static String avatar(MinecraftServer server, String author) {
+        try {
+            UUID u = UUID.fromString(author);
+            var sp = server.getPlayerList().getPlayer(u);
+            if (sp != null) {
+                for (var prop : sp.getGameProfile().getProperties().get("textures")) {
+                    String json = new String(java.util.Base64.getDecoder().decode(prop.value()), StandardCharsets.UTF_8);
+                    var tex = com.google.gson.JsonParser.parseString(json).getAsJsonObject().getAsJsonObject("textures");
+                    if (tex != null && tex.has("SKIN")) {
+                        String skin = tex.getAsJsonObject("SKIN").get("url").getAsString();
+                        String hash = skin.substring(skin.lastIndexOf('/') + 1);
+                        if (hash.matches("[0-9a-fA-F]{16,}")) return "https://mc-heads.net/avatar/" + hash + "/64";
+                    }
+                }
+            }
+            return "https://mc-heads.net/avatar/" + u + "/64";
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    private static String send(String url, String name, String avatar, String content, Path photo) {
         try {
             JsonObject j = new JsonObject();
             j.addProperty("username", name + "（スマホ）");
-            try {
-                j.addProperty("avatar_url", "https://mc-heads.net/avatar/" + UUID.fromString(author) + "/64");
-            } catch (IllegalArgumentException ignored) {}
+            if (avatar != null) j.addProperty("avatar_url", avatar);
             j.addProperty("content", content);
             JsonObject am = new JsonObject();
             am.add("parse", new JsonArray());   // @everyone などで通知が飛ばないように
