@@ -126,8 +126,32 @@ public abstract class App {
         return font.plainSubstrByWidth(t, width - font.width("…")) + "…";
     }
 
-    /** まるいアイコン（名前の頭文字） */
+    /** プレイヤーの名前 → スキン（オンラインの人はすぐ。ほかの人は一度だけ取りに行って覚える） */
+    private static final java.util.Map<String, net.minecraft.client.resources.PlayerSkin> SKINS = new java.util.concurrent.ConcurrentHashMap<>();
+    private static final java.util.Set<String> ASKED = java.util.concurrent.ConcurrentHashMap.newKeySet();
+
+    private static net.minecraft.client.resources.PlayerSkin skin(String name) {
+        if (name == null || !name.matches("[A-Za-z0-9_]{1,16}")) return null;
+        var conn = net.minecraft.client.Minecraft.getInstance().getConnection();
+        if (conn != null) {
+            for (var info : conn.getOnlinePlayers()) if (info.getProfile().getName().equalsIgnoreCase(name)) return info.getSkin();
+        }
+        var s = SKINS.get(name);
+        if (s != null) return s;
+        if (ASKED.add(name)) {
+            net.minecraft.world.level.block.entity.SkullBlockEntity.fetchGameProfile(name).thenAccept(opt -> opt.ifPresent(profile ->
+                    net.minecraft.client.Minecraft.getInstance().getSkinManager().getOrLoad(profile).thenAccept(sk -> SKINS.put(name, sk))));
+        }
+        return null;
+    }
+
+    /** アイコン：その人のスキンの顔（わからないあいだは、名前の頭文字の四角） */
     protected void avatar(GuiGraphics g, String name, int x, int y, int size) {
+        var sk = skin(name);
+        if (sk != null) {
+            net.minecraft.client.gui.components.PlayerFaceRenderer.draw(g, sk, x, y, size);
+            return;
+        }
         int col = 0xFF000000 | (name.hashCode() * 0x9E3779B1 >>> 8 & 0x7F7F7F) + 0x404040;
         g.fill(x + 1, y, x + size - 1, y + size, col);
         g.fill(x, y + 1, x + size, y + size - 1, col);
