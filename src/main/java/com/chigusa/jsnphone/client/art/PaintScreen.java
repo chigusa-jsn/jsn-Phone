@@ -66,7 +66,10 @@ public class PaintScreen extends Screen {
     private int panelX;        // 右の道具の欄
     private EditBox title;
     private DynamicTexture pickerTex;
-    private static final int PK = 96;   // ピッカーの大きさ
+    /** ピッカーの大きさ（画面の高さに合わせる：32〜96） */
+    private int PK = 96;
+    /** 右の欄の下のボタンの上の端 */
+    private int bottomY;
     private boolean saving;
 
     public PaintScreen() {
@@ -93,7 +96,7 @@ public class PaintScreen extends Screen {
     @Override
     protected void init() {
         panelX = width - 150;
-        int availW = panelX - 20, availH = height - 40;
+        int availW = panelX - 20, availH = height - 28 - 16;   // 下の1行は説明用
         scale = Math.min(availW / (float) cw, availH / (float) ch);
         int dw = (int) (cw * scale), dh = (int) (ch * scale);
         cx = 10 + (availW - dw) / 2;
@@ -110,13 +113,20 @@ public class PaintScreen extends Screen {
         addRenderableWidget(Button.builder(Component.literal("－"), b -> radius = Math.max(1, radius - (radius > 8 ? 2 : 1))).bounds(x, y, 20, 18).build());
         addRenderableWidget(Button.builder(Component.literal("＋"), b -> radius = Math.min(40, radius + (radius >= 8 ? 2 : 1))).bounds(x + 118, y, 20, 18).build());
         y += 24;
+        bottomY = height - 66;
+        int pk = Mth.clamp(swatchY() - 16 - pickerY(), 32, 96);
+        if (pickerTex != null && pk != PK) {
+            Minecraft.getInstance().getTextureManager().release(PICKER);
+            pickerTex = null;
+        }
+        PK = pk;
         if (pickerTex == null) {
             pickerTex = new DynamicTexture(PK, PK, false);
             Minecraft.getInstance().getTextureManager().register(PICKER, pickerTex);
             redrawPicker();
         }
         // 見本の色は render で描く。下にボタン
-        int by = height - 70;
+        int by = bottomY;
         addRenderableWidget(Button.builder(Component.literal("↶ 戻す"), b -> undo()).bounds(x, by, 68, 18).build());
         addRenderableWidget(Button.builder(Component.literal("↷ やり直す"), b -> redo()).bounds(x + 70, by, 68, 18).build());
         title = new EditBox(font, x, by + 22, 138, 16, Component.literal("題名"));
@@ -174,8 +184,9 @@ public class PaintScreen extends Screen {
         return 76 + 8;
     }
 
+    /** 色の見本（9色×2段）の上の端：下のボタンのすぐ上 */
     private int swatchY() {
-        return pickerY() + PK + 16;
+        return bottomY - 34;
     }
 
     // ------------------------------------------------------------------ 描く
@@ -288,8 +299,8 @@ public class PaintScreen extends Screen {
         }
         // 見本の色
         for (int i = 0; i < SWATCH.length; i++) {
-            int sx = panelX + (i % 6) * 23, sy = swatchY() + (i / 6) * 16;
-            if (mx >= sx && mx < sx + 21 && my >= sy && my < sy + 14) {
+            int sx = panelX + (i % 9) * 15, sy = swatchY() + (i / 9) * 15;
+            if (mx >= sx && mx < sx + 14 && my >= sy && my < sy + 13) {
                 setColor(SWATCH[i]);
                 return true;
             }
@@ -395,12 +406,13 @@ public class PaintScreen extends Screen {
         // いまの色
         g.fill(x + PK + 8, py + PK + 2, x + PK + 22, py + PK + 12, 0xFF000000 | color);
         for (int i = 0; i < SWATCH.length; i++) {
-            int bx = x + (i % 6) * 23, by = swatchY() + (i / 6) * 16;
-            g.fill(bx, by, bx + 21, by + 14, 0xFF202020);
-            g.fill(bx + 1, by + 1, bx + 20, by + 13, 0xFF000000 | SWATCH[i]);
+            int bx = x + (i % 9) * 15, by = swatchY() + (i / 9) * 15;
+            g.fill(bx, by, bx + 14, by + 13, 0xFF202020);
+            g.fill(bx + 1, by + 1, bx + 13, by + 12, 0xFF000000 | SWATCH[i]);
         }
-        g.drawString(font, "§8B ペン / E 消しゴム / G 塗る / I スポイト", 10, height - 12, 0xFFFFFF);
-        g.drawString(font, "§8ホイールで太さ・Ctrl+Z で戻す", 10, height - 22, 0xFFFFFF);
+        String help = "§8B ペン・E 消しゴム・G 塗る・I スポイト・ホイールで太さ・Ctrl+Z 戻す";
+        if (font.width(help) > panelX - 14) help = "§8B ペン・E 消す・G 塗る・I スポイト・Ctrl+Z";
+        g.drawString(font, help, 10, height - 12, 0xFFFFFF);
         if (saving) g.drawCenteredString(font, "§e保存中…", cx + dw / 2, cy + dh / 2, 0xFFFFFF);
     }
 
