@@ -44,6 +44,7 @@ public final class PhoneClient {
         @SubscribeEvent
         public static void setup(FMLClientSetupEvent event) {
             JsnPhone.openClient = PhoneClient::open;
+            com.chigusa.jsnphone.art.ModArt.openPaint = () -> net.minecraft.client.Minecraft.getInstance().setScreen(new com.chigusa.jsnphone.client.art.PaintScreen());
             JsnPhone.discClient = com.chigusa.jsnphone.client.music.DiscLibrary::add;
         }
 

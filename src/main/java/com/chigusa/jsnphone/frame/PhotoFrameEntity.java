@@ -28,6 +28,9 @@ public class PhotoFrameEntity extends HangingEntity {
     private static final EntityDataAccessor<String> PHOTO = SynchedEntityData.defineId(PhotoFrameEntity.class, EntityDataSerializers.STRING);
     private static final EntityDataAccessor<Integer> SIZE = SynchedEntityData.defineId(PhotoFrameEntity.class, EntityDataSerializers.INT);
 
+    /** 画架で描いた絵の題名と、描いた人（はずしたときにアイテムへ戻す） */
+    public String title = "", by = "";
+
     public PhotoFrameEntity(EntityType<? extends PhotoFrameEntity> type, Level level) {
         super(type, level);
     }
@@ -83,7 +86,7 @@ public class PhotoFrameEntity extends HangingEntity {
         if (!level().getGameRules().getBoolean(GameRules.RULE_DOENTITYDROPS)) return;
         playSound(SoundEvents.PAINTING_BREAK, 1.0F, 1.0F);
         if (by instanceof Player p && p.getAbilities().instabuild) return;
-        spawnAtLocation(PhotoPrintItem.make(photo(), widthBlocks(), heightBlocks()));
+        spawnAtLocation(PhotoPrintItem.make(photo(), widthBlocks(), heightBlocks(), title, by));
     }
 
     @Override
@@ -97,6 +100,8 @@ public class PhotoFrameEntity extends HangingEntity {
         tag.putInt("w", widthBlocks());
         tag.putInt("h", heightBlocks());
         tag.putByte("facing", (byte) direction.get2DDataValue());
+        tag.putString("title", title);
+        tag.putString("by", by);
         super.addAdditionalSaveData(tag);
     }
 
@@ -105,6 +110,8 @@ public class PhotoFrameEntity extends HangingEntity {
         entityData.set(PHOTO, tag.getString("photo"));
         entityData.set(SIZE, Math.max(1, tag.getInt("w")) * 16 + Math.max(1, tag.getInt("h")));
         Direction d = Direction.from2DDataValue(tag.getByte("facing"));
+        title = tag.getString("title");
+        by = tag.getString("by");
         super.readAdditionalSaveData(tag);
         setDirection(d);
     }
@@ -137,6 +144,6 @@ public class PhotoFrameEntity extends HangingEntity {
 
     @Override
     public ItemStack getPickResult() {
-        return PhotoPrintItem.make(photo(), widthBlocks(), heightBlocks());
+        return PhotoPrintItem.make(photo(), widthBlocks(), heightBlocks(), title, by);
     }
 }

@@ -5,5 +5,7 @@
   "curios.identifier.phone": "スマホ",
   "curios.modifiers.phone": "スマホに入れたとき：",
   "item.jsn_phone.photo_print": "壁に貼る写真",
-  "entity.jsn_phone.photo_frame": "写真"
+  "entity.jsn_phone.photo_frame": "写真",
+  "block.jsn_phone.easel": "画架（イーゼル）",
+  "item.jsn_phone.blank_canvas": "真っ白なキャンバス"
 }

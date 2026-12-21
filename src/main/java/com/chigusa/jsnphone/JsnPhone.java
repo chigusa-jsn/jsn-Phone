@@ -42,6 +42,8 @@ public class JsnPhone {
             .icon(() -> new ItemStack(PHONE.get()))
             .displayItems((p, out) -> {
                 out.accept(PHONE.get());
+                out.accept(com.chigusa.jsnphone.art.ModArt.EASEL_ITEM.get());
+                out.accept(com.chigusa.jsnphone.art.ModArt.CANVAS.get());
                 for (int c : PhoneDyeRecipe.SHOWCASE) {
                     ItemStack s = new ItemStack(PHONE.get());
                     s.set(CASE_COLOR.get(), c);
@@ -59,6 +61,7 @@ public class JsnPhone {
         COMPONENTS.register(modBus);
         SERIALIZERS.register(modBus);
         com.chigusa.jsnphone.frame.PhotoFrames.register(modBus);   // 壁に貼る写真（ITEMS より先に読みこむ）
+        com.chigusa.jsnphone.art.ModArt.register(modBus);         // お絵かき（画架・キャンバス）
         ITEMS.register(modBus);
         TABS.register(modBus);
         modBus.addListener(PhoneNet::register);

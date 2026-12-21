@@ -5,5 +5,7 @@
   "curios.identifier.phone": "Phone",
   "curios.modifiers.phone": "When in phone slot:",
   "item.jsn_phone.photo_print": "Photo Print",
-  "entity.jsn_phone.photo_frame": "Photo"
+  "entity.jsn_phone.photo_frame": "Photo",
+  "block.jsn_phone.easel": "Easel",
+  "item.jsn_phone.blank_canvas": "Blank Canvas"
 }

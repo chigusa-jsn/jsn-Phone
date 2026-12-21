@@ -95,10 +95,66 @@ public final class PhotoService {
         } catch (NumberFormatException ignored) {
         }
         ph.place = m.length > 2 ? m[2].substring(0, Math.min(60, m[2].length())) : "";
+        // 画架で描いた絵：キャンバスを1枚使って、壁に飾れる絵にして渡す（meta の場所の欄が「art:横:縦:題名」）
+        if (ph.place.startsWith("art:")) {
+            String[] a = ph.place.split(":", 4);
+            int bw = 1, bh = 1;
+            try {
+                bw = Integer.parseInt(a[1]);
+                bh = Integer.parseInt(a[2]);
+            } catch (Exception ignored) {
+            }
+            String title = a.length > 3 && !a[3].isBlank() ? a[3].strip() : "無題";
+            if (!com.chigusa.jsnphone.frame.PhotoFrames.allowed(bw, bh) || !takeCanvas(p)) {
+                try {
+                    Files.deleteIfExists(dir(p.server).resolve(u.id + ".jpg"));
+                } catch (Exception ignored) {
+                }
+                p.displayClientMessage(net.minecraft.network.chat.Component.literal("§c真っ白なキャンバスがないので、絵を保存できなかった"), true);
+                return;
+            }
+            ph.place = "絵「" + title + "」";
+            d.c.photos.add(0, ph);
+            d.setDirty();
+            net.minecraft.world.item.ItemStack art = com.chigusa.jsnphone.frame.PhotoPrintItem.make(ph.id, bw, bh, title, p.getName().getString());
+            if (!p.getInventory().add(art)) p.drop(art, false);
+            p.displayClientMessage(net.minecraft.network.chat.Component.literal("§a絵ができた！「" + title + "」（壁に右クリックで飾れる）"), true);
+            p.level().playSound(null, p.blockPosition(), net.minecraft.sounds.SoundEvents.VILLAGER_WORK_CARTOGRAPHER, net.minecraft.sounds.SoundSource.PLAYERS, 1F, 1.1F);
+            return;
+        }
         d.c.photos.add(0, ph);
         d.setDirty();
         com.chigusa.jsnphone.net.PhoneApps.bingoEvent(p, "photo");
         handle(p, d, "list", new JsonObject());
+    }
+
+    /** 持ち物から真っ白なキャンバスを1枚使う */
+    private static boolean takeCanvas(ServerPlayer p) {
+        if (p.getAbilities().instabuild) return true;
+        var inv = p.getInventory();
+        for (int i = 0; i < inv.getContainerSize(); i++) {
+            var s = inv.getItem(i);
+            if (s.is(com.chigusa.jsnphone.art.ModArt.CANVAS.get())) {
+                s.shrink(1);
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** 管理者が消す（持ち主に関係なく） */
+    public static void adminDelete(net.minecraft.server.MinecraftServer server, String id) {
+        if (!validId(id)) return;
+        PhoneData d = PhoneData.get(server);
+        PhoneData.Photo ph = find(d, id);
+        if (ph != null) {
+            d.c.photos.remove(ph);
+            d.setDirty();
+        }
+        try {
+            Files.deleteIfExists(dir(server).resolve(id + ".jpg"));
+        } catch (Exception ignored) {
+        }
     }
 
     public static PhoneData.Photo find(PhoneData d, String id) {

@@ -1,0 +1,20 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "jsn_phone:block/easel",
+      "y": 0
+    },
+    "facing=east": {
+      "model": "jsn_phone:block/easel",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "jsn_phone:block/easel",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "jsn_phone:block/easel",
+      "y": 270
+    }
+  }
+}
