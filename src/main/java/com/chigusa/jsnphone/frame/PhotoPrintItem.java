@@ -61,8 +61,8 @@ public class PhotoPrintItem extends Item {
         if (p != null && !p.mayUseItemAt(pos, face, stack)) return InteractionResult.FAIL;
         Level level = ctx.getLevel();
         PhotoFrameEntity e = new PhotoFrameEntity(level, pos, face, photo, w, h);
-        e.title = t.getString("title");
-        e.by = t.getString("by");
+        e.artTitle = t.getString("title");
+        e.artBy = t.getString("by");
         if (!e.survives()) {
             if (p != null && !level.isClientSide)
                 p.displayClientMessage(Component.literal("§cここには貼れない（" + w + "×" + h + " の壁が要るよ）"), true);
