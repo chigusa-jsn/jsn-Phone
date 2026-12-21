@@ -135,6 +135,10 @@ public class PhoneScreen extends Screen {
     @Override
     public void tick() {
         ticks++;
+        // 歩きスマホ：プレイヤーの操作を、キーボードを直接見るものに差しかえる（閉じたら戻す）
+        var mcp = Minecraft.getInstance().player;
+        if (mcp != null && !(mcp.input instanceof PhoneWalkInput))
+            mcp.input = new PhoneWalkInput(() -> getFocused() instanceof EditBox eb && eb.isFocused());
         if (app != null) app.tick();
         look();
     }
@@ -277,6 +281,9 @@ public class PhoneScreen extends Screen {
     public void removed() {
         super.removed();
         net.minecraft.client.KeyMapping.releaseAll();
+        var mcp = Minecraft.getInstance().player;
+        if (mcp != null && mcp.input instanceof PhoneWalkInput)
+            mcp.input = new net.minecraft.client.player.KeyboardInput(Minecraft.getInstance().options);
     }
 
     @Override
